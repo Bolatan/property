@@ -4,7 +4,6 @@ import {
   Award,
   HandCoins,
   GraduationCap,
-  MapPin,
   ShieldCheck,
   TrendingUp,
 } from 'lucide-react';
@@ -14,6 +13,7 @@ import PropertyCard from '@/components/property-card';
 import ContactForm from '@/components/contact-form';
 import { Properties } from '@/lib/models';
 import HomeSections from '@/components/home-sections';
+import HeroVideoSlider from '@/components/hero-video-slider';
 import { Button } from '@/components/ui/button';
 import type { Property } from '@/lib/property-types';
 
@@ -76,7 +76,6 @@ export default async function Home() {
     .find()
     .sort({ featured: -1 })
     .toArray();
-  // Convert MongoDB ObjectIds to strings at the frontend boundary.
   const properties: Property[] = docs.map(({ _id, ...property }) => ({
     ...property,
     _id: _id.toHexString(),
@@ -86,53 +85,7 @@ export default async function Home() {
   return (
     <div className="min-h-screen">
       <SiteHeader />
-
-      {/* Hero */}
-      <section className="relative flex min-h-[92vh] items-center overflow-hidden">
-        <div
-          className="absolute inset-0 bg-cover bg-center"
-          style={{
-            backgroundImage:
-              "url('https://images.pexels.com/photos/19219055/pexels-photo-19219055.jpeg?auto=compress&cs=tinysrgb&h=650&w=940')",
-          }}
-        />
-        <div className="absolute inset-0 bg-gradient-to-r from-black/80 via-black/55 to-black/25" />
-        <div className="relative mx-auto w-full max-w-7xl px-4 py-32 sm:px-6 lg:px-8">
-          <div className="max-w-2xl animate-fade-in text-white">
-            <p className="mb-4 inline-flex items-center gap-2 rounded-full border border-white/25 bg-white/10 px-4 py-1.5 text-sm backdrop-blur">
-              <MapPin className="h-4 w-4 text-accent" /> Lagos · Ogun · Ibeju-Lekki
-            </p>
-            <h1 className="font-display text-5xl font-semibold leading-[1.1] sm:text-6xl lg:text-7xl">
-              Turning Properties into{' '}
-              <span className="text-accent">Possibilities</span>
-            </h1>
-            <p className="mt-6 max-w-xl text-lg leading-relaxed text-white/80">
-              More than a real estate company — your trusted partner in land
-              ownership, home acquisition, wealth creation and development
-              across Nigeria and beyond.
-            </p>
-            <div className="mt-10 flex flex-wrap gap-4">
-              <Button
-                asChild
-                size="lg"
-                className="rounded-full bg-accent px-8 py-6 text-base font-semibold hover:bg-accent/90"
-              >
-                <Link href="/properties">
-                  Browse Properties <ArrowRight className="ml-2 h-5 w-5" />
-                </Link>
-              </Button>
-              <Button
-                asChild
-                size="lg"
-                variant="outline"
-                className="rounded-full border-white/40 bg-white/10 px-8 py-6 text-base font-semibold text-white backdrop-blur hover:bg-white/20 hover:text-white"
-              >
-                <a href="#contact">Book a Consultation</a>
-              </Button>
-            </div>
-          </div>
-        </div>
-      </section>
+      <HeroVideoSlider />
 
       {/* Stats */}
       <section className="border-b border-border bg-card">
@@ -152,31 +105,19 @@ export default async function Home() {
       </section>
 
       {/* Featured properties */}
-      <section className="mx-auto max-w-7xl px-4 py-24 sm:px-6 lg:px-8">
+      <section id="featured-properties" className="mx-auto max-w-7xl px-4 py-24 sm:px-6 lg:px-8">
         <div className="animate-fade-up mb-12 flex flex-wrap items-end justify-between gap-6">
           <div>
-            <p className="text-sm font-semibold uppercase tracking-widest text-accent">
-              Handpicked for you
-            </p>
-            <h2 className="mt-2 font-display text-4xl font-semibold sm:text-5xl">
-              Featured Properties
-            </h2>
+            <p className="text-sm font-semibold uppercase tracking-widest text-accent">Handpicked for you</p>
+            <h2 className="mt-2 font-display text-4xl font-semibold sm:text-5xl">Featured Properties</h2>
           </div>
-          <Button
-            asChild
-            variant="outline"
-            className="rounded-full border-primary px-6 text-primary hover:bg-primary hover:text-primary-foreground"
-          >
-            <Link href="/properties">
-              View all listings <ArrowRight className="ml-2 h-4 w-4" />
-            </Link>
+          <Button asChild variant="outline" className="rounded-full border-primary px-6 text-primary hover:bg-primary hover:text-primary-foreground">
+            <Link href="/properties">View all listings <ArrowRight className="ml-2 h-4 w-4" /></Link>
           </Button>
         </div>
         <div className="grid gap-8 md:grid-cols-2 lg:grid-cols-3">
           {featured.map((property) => (
-            <div key={property._id} className="animate-fade-up">
-              <PropertyCard property={property} />
-            </div>
+            <div key={property._id} className="animate-fade-up"><PropertyCard property={property} /></div>
           ))}
         </div>
       </section>
@@ -187,37 +128,21 @@ export default async function Home() {
       <section id="about" className="bg-primary py-24 text-primary-foreground">
         <div className="mx-auto grid max-w-7xl items-center gap-14 px-4 sm:px-6 lg:grid-cols-2 lg:px-8">
           <div className="animate-fade-up">
-            <p className="text-sm font-semibold uppercase tracking-widest text-accent">
-              About OiK Investment
-            </p>
-            <h2 className="mt-3 font-display text-4xl font-semibold leading-tight sm:text-5xl">
-              A fast-rising force in Nigerian real estate
-            </h2>
+            <p className="text-sm font-semibold uppercase tracking-widest text-accent">About OiK Investment</p>
+            <h2 className="mt-3 font-display text-4xl font-semibold leading-tight sm:text-5xl">A fast-rising force in Nigerian real estate</h2>
             <p className="mt-6 leading-relaxed text-primary-foreground/75">
-              Founded with a vision to redefine real estate investment in
-              Nigeria, OiK Investment Limited is a real estate development and
-              investment company based in Lagos. We specialise in land
-              acquisition, estate development, house sales, investment advisory
-              and real estate education through our training platform —{' '}
-              <span className="font-semibold text-accent">OiK Academy</span>.
+              Founded with a vision to redefine real estate investment in Nigeria, OiK Investment Limited is a real estate development and investment company based in Lagos. We specialise in land acquisition, estate development, house sales, investment advisory and real estate education through our training platform — <span className="font-semibold text-accent">OiK Academy</span>.
             </p>
             <p className="mt-4 leading-relaxed text-primary-foreground/75">
-              From residential estates to commercial hubs, our projects are
-              strategically located in growth areas — giving our clients peace
-              of mind and high return on investment, backed by transparency,
-              integrity and innovation.
+              From residential estates to commercial hubs, our projects are strategically located in growth areas — giving our clients peace of mind and high return on investment, backed by transparency, integrity and innovation.
             </p>
             <div className="mt-8 flex items-center gap-3 text-sm text-primary-foreground/70">
-              <GraduationCap className="h-5 w-5 text-accent" />
-              Real estate education through OiK Academy
+              <GraduationCap className="h-5 w-5 text-accent" /> Real estate education through OiK Academy
             </div>
           </div>
-          <div id="contact" className="animate-fade-up reveal-delay-1 scroll-mt-24">
-            <ContactForm />
-          </div>
+          <div id="contact" className="animate-fade-up reveal-delay-1 scroll-mt-24"><ContactForm /></div>
         </div>
       </section>
-
       <SiteFooter />
     </div>
   );
