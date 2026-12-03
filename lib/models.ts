@@ -1,7 +1,13 @@
-import { collection } from './mongo';
-import type { Property, Inquiry } from './property-types';
+import type { Collection } from 'mongodb';
+import { getMongoDb } from './mongo';
+import type { Inquiry, Property } from './property-types';
 
-export type { Property, Inquiry };
+/** MongoDB stores _id as ObjectId; the UI converts it to a string at the boundary. */
+export type PropertyDoc = Omit<Property, '_id'>;
+export type InquiryDoc = Inquiry;
 
-export const Properties = () => collection<Property>('properties');
-export const Inquiries = () => collection<Inquiry>('inquiries');
+export const Properties = async (): Promise<Collection<PropertyDoc>> =>
+  (await getMongoDb()).collection<PropertyDoc>('properties');
+
+export const Inquiries = async (): Promise<Collection<InquiryDoc>> =>
+  (await getMongoDb()).collection<InquiryDoc>('inquiries');
