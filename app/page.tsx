@@ -18,6 +18,7 @@ import ContactForm from '@/components/contact-form';
 import { Properties } from '@/lib/models';
 import HomeSections from '@/components/home-sections';
 import { Button } from '@/components/ui/button';
+import type { Property } from '@/lib/property-types';
 
 export const dynamic = 'force-dynamic';
 
@@ -74,9 +75,16 @@ const insights = [
 ];
 
 export default async function Home() {
-  const properties = await (await Properties()).find();
-  properties.sort((a, b) => Number(b.featured) - Number(a.featured));
-  const featured = properties.filter((p) => p.featured).slice(0, 3);
+  const docs = await (await Properties())
+    .find()
+    .sort({ featured: -1 })
+    .toArray();
+  // Convert MongoDB ObjectIds to strings at the frontend boundary.
+  const properties: Property[] = docs.map(({ _id, ...property }) => ({
+    ...property,
+    _id: _id.toHexString(),
+  }));
+  const featured = properties.filter((property) => property.featured).slice(0, 3);
 
   return (
     <div className="min-h-screen">
@@ -168,19 +176,15 @@ export default async function Home() {
           </Button>
         </div>
         <div className="grid gap-8 md:grid-cols-2 lg:grid-cols-3">
-          {featured.map((p) => (
-            <div key={p._id} className="animate-fade-up">
-              <PropertyCard property={p} />
+          {featured.map((property) => (
+            <div key={property._id} className="animate-fade-up">
+              <PropertyCard property={property} />
             </div>
           ))}
         </div>
       </section>
 
-      <HomeSections
-        steps={steps}
-        insights={insights}
-        properties={properties}
-      />
+      <HomeSections steps={steps} insights={insights} properties={properties} />
 
       {/* About + Contact */}
       <section id="about" className="bg-primary py-24 text-primary-foreground">
