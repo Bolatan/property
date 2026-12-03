@@ -1,12 +1,12 @@
 'use client';
 
 import { useReveal } from '@/hooks/use-reveal';
-import { ArrowRight, Quote } from 'lucide-react';
+import { ArrowRight, FileSignature, Quote, Search, Sparkles } from 'lucide-react';
 import Link from 'next/link';
 import { formatNaira, type Property } from '@/lib/property-types';
 
 interface Step {
-  icon: React.ComponentType<{ className?: string }>;
+  icon: 'search' | 'sparkles' | 'file-signature';
   title: string;
   text: string;
 }
@@ -17,6 +17,12 @@ interface Insight {
   excerpt: string;
   image: string;
 }
+
+const stepIcons = {
+  search: Search,
+  sparkles: Sparkles,
+  'file-signature': FileSignature,
+};
 
 export default function HomeSections({
   steps,
@@ -30,7 +36,7 @@ export default function HomeSections({
   useReveal();
 
   const locations = Array.from(
-    new Map(properties.map((p) => [p.state, p])).values()
+    new Map(properties.map((p) => [p.state, p])).values(),
   ).slice(0, 3);
 
   return (
@@ -47,21 +53,24 @@ export default function HomeSections({
             </h2>
           </div>
           <div className="mt-16 grid gap-10 md:grid-cols-3">
-            {steps.map((step, i) => (
-              <div
-                key={step.title}
-                className={`animate-fade-up reveal-delay-${i + 1} relative rounded-2xl border border-border bg-card p-8 shadow-sm`}
-              >
-                <span className="absolute -top-5 left-8 flex h-11 w-11 items-center justify-center rounded-xl bg-primary font-display text-lg font-semibold text-primary-foreground">
-                  {String(i + 1).padStart(2, '0')}
-                </span>
-                <step.icon className="mt-4 h-9 w-9 text-accent" />
-                <h3 className="mt-5 font-display text-2xl font-semibold">
-                  {step.title}
-                </h3>
-                <p className="mt-3 leading-relaxed text-muted-foreground">{step.text}</p>
-              </div>
-            ))}
+            {steps.map((step, i) => {
+              const Icon = stepIcons[step.icon];
+              return (
+                <div
+                  key={step.title}
+                  className={`animate-fade-up reveal-delay-${i + 1} relative rounded-2xl border border-border bg-card p-8 shadow-sm`}
+                >
+                  <span className="absolute -top-5 left-8 flex h-11 w-11 items-center justify-center rounded-xl bg-primary font-display text-lg font-semibold text-primary-foreground">
+                    {String(i + 1).padStart(2, '0')}
+                  </span>
+                  <Icon className="mt-4 h-9 w-9 text-accent" />
+                  <h3 className="mt-5 font-display text-2xl font-semibold">
+                    {step.title}
+                  </h3>
+                  <p className="mt-3 leading-relaxed text-muted-foreground">{step.text}</p>
+                </div>
+              );
+            })}
           </div>
         </div>
       </section>

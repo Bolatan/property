@@ -5,11 +5,8 @@ import {
   HandCoins,
   GraduationCap,
   MapPin,
-  Search,
   ShieldCheck,
-  Sparkles,
   TrendingUp,
-  FileSignature,
 } from 'lucide-react';
 import SiteHeader from '@/components/site-header';
 import SiteFooter from '@/components/site-footer';
@@ -31,17 +28,17 @@ const stats = [
 
 const steps = [
   {
-    icon: Search,
+    icon: 'search' as const,
     title: 'Explore & shortlist',
     text: 'Browse listings filtered by budget, location and must-have features. Compare options with detailed insights and virtual tours.',
   },
   {
-    icon: Sparkles,
+    icon: 'sparkles' as const,
     title: 'Tour with your agent',
     text: 'A dedicated agent arranges viewings and walks you through every detail — from structural condition to future resale value.',
   },
   {
-    icon: FileSignature,
+    icon: 'file-signature' as const,
     title: 'Close with confidence',
     text: 'Our legal and financial teams handle contracts, financing and ownership transfer, coordinating inspections and appraisals.',
   },
