@@ -76,9 +76,9 @@ export default async function Home() {
     .find()
     .sort({ featured: -1 })
     .toArray();
-  const properties: Property[] = docs.map(({ _id, ...property }) => ({
-    ...property,
-    _id: _id.toHexString(),
+  const properties: Property[] = docs.map((doc) => ({
+    ...(doc as unknown as Omit<Property, '_id'>),
+    _id: doc._id.toHexString(),
   }));
   const featured = properties.filter((property) => property.featured).slice(0, 3);
 

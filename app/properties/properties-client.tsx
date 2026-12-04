@@ -6,7 +6,7 @@ import SiteHeader from '@/components/site-header';
 import SiteFooter from '@/components/site-footer';
 import PropertyCard from '@/components/property-card';
 import { useReveal } from '@/hooks/use-reveal';
-import type { Property } from '@/lib/properties';
+import type { Property } from '@/lib/property-types';
 import {
   Select,
   SelectContent,

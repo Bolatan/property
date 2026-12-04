@@ -99,10 +99,12 @@ async function runExpress(req: NextRequest): Promise<NextResponse> {
       read: stream.read.bind(stream),
     };
 
-    expressApp(fakeReq as never, fakeRes as never).catch((err) => {
+    try {
+      expressApp(fakeReq as never, fakeRes as never);
+    } catch (err) {
       console.error('Express dispatch failed', err);
       resolve(NextResponse.json({ error: 'Internal server error' }, { status: 500 }));
-    });
+    }
   });
 }
 
