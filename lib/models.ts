@@ -7,6 +7,21 @@ export type InquiryDoc = Inquiry;
 export type InspectionDoc = Inspection;
 export type AuditEvent = { actorId: string; action: string; targetType: string; targetId: string; details?: Record<string, unknown>; createdAt: string };
 export type ContentDocument = { key: string; value: unknown; updatedAt: string; updatedBy: string };
+export type PaymentDoc = {
+  reference: string;
+  userId: string;
+  email: string;
+  kind: 'featured_listing' | 'subscription';
+  targetId?: string;
+  plan?: string;
+  amount: number;
+  currency: string;
+  status: 'pending' | 'success' | 'failed';
+  authorizationUrl?: string;
+  paidAt?: string;
+  gatewayResponse?: Record<string, unknown>;
+  createdAt: string;
+};
 export type UserDoc = UserProfile & {
   passwordHash: string;
   passwordSalt: string;
@@ -25,3 +40,4 @@ export const Inspections = async (): Promise<Collection<InspectionDoc>> => (awai
 export const Users = async (): Promise<Collection<UserDoc>> => (await getMongoDb()).collection<UserDoc>('users');
 export const AuditEvents = async (): Promise<Collection<AuditEvent>> => (await getMongoDb()).collection<AuditEvent>('audit_events');
 export const SiteContent = async (): Promise<Collection<ContentDocument>> => (await getMongoDb()).collection<ContentDocument>('site_content');
+export const Payments = async (): Promise<Collection<PaymentDoc>> => (await getMongoDb()).collection<PaymentDoc>('payments');
