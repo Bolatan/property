@@ -4,29 +4,17 @@ const globalForMongo = globalThis as typeof globalThis & {
   mongoClientPromise?: Promise<MongoClient>;
 };
 
-/**
- * Returns the active data source. When MONGODB_URI is set this connects to a
- * real MongoDB deployment; otherwise an in-memory document store with the same
- * Mongo collection API is used so the app still runs without a database.
- */
-
-export interface MiniMongoCollection<T> {
-  find(): {
-    sort(selector: { featured?: 1 | -1 }): { toArray(): Promise<(T & { _id: { toHexString(): string } })[]> };
-  };
-  insertMany(docs: T[]): Promise<void>;
-  countDocuments(): Promise<number>;
-}
-
-export interface DataCollection<T> {
+export interface DataCollection<T extends object> {
   find(): {
     sort(selector: { featured?: 1 | -1 }): {
-      toArray(): Promise<(T & { _id: { toHexString(): string } })[]>;
+      toArray(): Promise<Array<T & { _id: { toHexString(): string } }>>;
     };
   };
-  insertOne(doc: T): Promise<void>;
-  insertMany(docs: T[]): Promise<void>;
-  countDocuments(): Promise<number>;
+  findOne(filter: Record<string, unknown>): Promise<(T & { _id?: unknown }) | null>;
+  insertOne(doc: T): Promise<unknown>;
+  insertMany(docs: T[]): Promise<unknown>;
+  countDocuments(filter?: Record<string, unknown>): Promise<number>;
+  updateOne(filter: Record<string, unknown>, update: { $set: Record<string, unknown> }): Promise<{ matchedCount: number }>;
 }
 
 const memoryStore: Record<string, Array<Record<string, unknown>>> = {};
@@ -35,9 +23,7 @@ function memIdGen() {
   return (memId++).toString(16).padStart(24, '0');
 }
 
-class MiniMongoCollectionImpl<T extends object>
-  implements DataCollection<T>
-{
+class MiniMongoCollection<T extends object> implements DataCollection<T> {
   constructor(private name: string) {}
 
   find() {
@@ -45,53 +31,59 @@ class MiniMongoCollectionImpl<T extends object>
       sort: (selector: { featured?: 1 | -1 }) => ({
         toArray: async () => {
           const rows = memoryStore[this.name] ?? [];
-          const copy = rows.map((doc) => ({
-            ...doc,
-          })) as (T & { _id: { toHexString(): string } })[];
-          if (selector.featured === -1) {
-            copy.sort((a, b) => Number(b.featured) - Number(a.featured));
-          }
-          return copy;
+          const docs = rows.map((row) => ({ ...row })) as Array<T & { _id: { toHexString(): string } }>;
+          if (selector.featured) docs.sort((a, b) => selector.featured! * (Number(b.featured) - Number(a.featured)));
+          return docs;
         },
       }),
     };
   }
 
-  async insertMany(docs: T[]): Promise<void> {
-    for (const doc of docs) {
-      memoryStore[this.name] = memoryStore[this.name] ?? [];
-      memoryStore[this.name].push({ _id: { toHexString: () => memIdGen() }, ...doc });
-    }
+  async findOne(filter: Record<string, unknown>) {
+    const row = (memoryStore[this.name] ?? []).find((item) =>
+      Object.entries(filter).every(([key, value]) => item[key] === value),
+    );
+    return row ? ({ ...row } as T & { _id?: unknown }) : null;
   }
 
-  async insertOne(doc: T): Promise<void> {
-    await this.insertMany([doc]);
+  async insertOne(doc: T) {
+    memoryStore[this.name] = memoryStore[this.name] ?? [];
+    memoryStore[this.name].push({ _id: { toHexString: memIdGen }, ...doc });
+    return { acknowledged: true };
   }
 
-  async countDocuments(): Promise<number> {
-    return (memoryStore[this.name] ?? []).length;
+  async insertMany(docs: T[]) {
+    for (const doc of docs) await this.insertOne(doc);
+    return { acknowledged: true, insertedCount: docs.length };
+  }
+
+  async countDocuments(filter: Record<string, unknown> = {}) {
+    return (memoryStore[this.name] ?? []).filter((item) =>
+      Object.entries(filter).every(([key, value]) => item[key] === value),
+    ).length;
+  }
+
+  async updateOne(filter: Record<string, unknown>, update: { $set: Record<string, unknown> }) {
+    const row = (memoryStore[this.name] ?? []).find((item) =>
+      Object.entries(filter).every(([key, value]) => item[key] === value),
+    );
+    if (!row) return { matchedCount: 0 };
+    Object.assign(row, update.$set);
+    return { matchedCount: 1 };
   }
 }
 
-function memoryCollection<T extends object>(name: string): DataCollection<T> {
-  return new MiniMongoCollectionImpl<T>(name);
-}
-
+/** Uses MongoDB in deployed environments; memory fallback is for local UI development only. */
 export async function getMongoDb(): Promise<Db | null> {
   const uri = process.env.MONGODB_URI;
   if (!uri) return null;
-
-  if (!globalForMongo.mongoClientPromise) {
-    globalForMongo.mongoClientPromise = new MongoClient(uri).connect();
-  }
+  if (!globalForMongo.mongoClientPromise) globalForMongo.mongoClientPromise = new MongoClient(uri).connect();
   const client = await globalForMongo.mongoClientPromise;
   return client.db(process.env.MONGODB_DB || undefined);
 }
 
-export async function getCollection<T extends object>(
-  name: string
-): Promise<DataCollection<T>> {
+export async function getCollection<T extends object>(name: string): Promise<DataCollection<T>> {
   const db = await getMongoDb();
-  if (!db) return memoryCollection<T>(name);
+  if (!db) return new MiniMongoCollection<T>(name);
   return db.collection<T>(name) as unknown as DataCollection<T>;
 }
