@@ -1,0 +1,3 @@
+# Inspection scheduling
+
+Users can request an inspection for an available listing at `POST /api/inspections` with contact details, property ID, and an ISO date/time at least one hour in the future. Requests are stored with a status and notify the responsible owner/agent when Resend (`RESEND_API_KEY`, `EMAIL_FROM`) is configured. A signed-in user can view their own requests at `/account/inspections`; assigned owners/agents and administrators can view assigned or all records and approve, reject, or reschedule at `PATCH /api/inspections/:id`. Status changes notify the requester by email when the provider is configured. Configure `SESSION_SECRET` to validate sessions.

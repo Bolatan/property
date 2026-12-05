@@ -38,6 +38,24 @@ export interface Inquiry {
   status?: string;
 }
 
+export type InspectionStatus = 'requested' | 'approved' | 'rejected' | 'rescheduled' | 'cancelled' | 'completed';
+export interface Inspection {
+  id: string;
+  propertyId: string;
+  propertyTitle: string;
+  requesterId?: string;
+  requesterName: string;
+  requesterEmail: string;
+  requesterPhone: string;
+  ownerId?: string;
+  preferredAt: string;
+  confirmedAt?: string;
+  message?: string;
+  status: InspectionStatus;
+  createdAt: string;
+  updatedAt: string;
+}
+
 export interface UserProfile {
   id: string;
   email: string;
