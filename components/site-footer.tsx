@@ -5,51 +5,36 @@ export default function SiteFooter() {
   return (
     <footer className="bg-primary text-primary-foreground">
       <div className="mx-auto max-w-7xl px-4 py-16 sm:px-6 lg:px-8">
-        <div className="grid gap-12 md:grid-cols-3">
+        <div className="grid gap-12 sm:grid-cols-2 lg:grid-cols-4">
           <div>
-            <div className="flex items-center gap-2">
-              <span className="flex h-9 w-9 items-center justify-center rounded-lg bg-white/10">
-                <Building2 className="h-5 w-5" />
-              </span>
-              <span className="font-display text-xl">OiK Investment Limited</span>
-            </div>
-            <p className="mt-4 max-w-sm text-sm leading-relaxed text-primary-foreground/70">
-              A trusted partner on your journey to land ownership, home
-              acquisition, wealth creation and real estate development — across
-              Nigeria and beyond.
-            </p>
+            <div className="flex items-center gap-2"><span className="flex h-9 w-9 items-center justify-center rounded-lg bg-white/10"><Building2 className="h-5 w-5" /></span><span className="font-display text-xl">OiK Investment Limited</span></div>
+            <p className="mt-4 max-w-sm text-sm leading-relaxed text-primary-foreground/70">A trusted partner on your journey to land ownership, home acquisition, wealth creation and real estate development — across Nigeria and beyond.</p>
           </div>
           <div>
             <h3 className="font-display text-lg">Explore</h3>
             <ul className="mt-4 space-y-3 text-sm text-primary-foreground/70">
               <li><Link className="transition hover:text-accent" href="/properties">All Properties</Link></li>
+              <li><Link className="transition hover:text-accent" href="/oil-palm-investment">Oil Palm Investment</Link></li>
+              <li><Link className="transition hover:text-accent" href="/team">Our Team</Link></li>
+              <li><Link className="transition hover:text-accent" href="/blog">Blog &amp; Insights</Link></li>
               <li><Link className="transition hover:text-accent" href="/#locations">Locations &amp; Pricing</Link></li>
               <li><Link className="transition hover:text-accent" href="/#how-it-works">How It Works</Link></li>
-              <li><Link className="transition hover:text-accent" href="/#insights">News &amp; Insights</Link></li>
             </ul>
+          </div>
+          <div>
+            <h3 className="font-display text-lg">Company</h3>
+            <ul className="mt-4 space-y-3 text-sm text-primary-foreground/70"><li><Link className="transition hover:text-accent" href="/#about">About OiK</Link></li><li><Link className="transition hover:text-accent" href="/#contact">Contact</Link></li><li><Link className="transition hover:text-accent" href="/account">Account</Link></li></ul>
           </div>
           <div>
             <h3 className="font-display text-lg">Contact</h3>
             <ul className="mt-4 space-y-3 text-sm text-primary-foreground/70">
-              <li className="flex items-start gap-2">
-                <MapPin className="mt-0.5 h-4 w-4 shrink-0 text-accent" />
-                Lekki–Epe Expressway, Lagos, Nigeria
-              </li>
-              <li className="flex items-center gap-2">
-                <Phone className="h-4 w-4 shrink-0 text-accent" />
-                +234 000 000 0000
-              </li>
-              <li className="flex items-center gap-2">
-                <Mail className="h-4 w-4 shrink-0 text-accent" />
-                hello@oikinvestment.com
-              </li>
+              <li className="flex items-start gap-2"><MapPin className="mt-0.5 h-4 w-4 shrink-0 text-accent" />Lekki–Epe Expressway, Lagos, Nigeria</li>
+              <li className="flex items-center gap-2"><Phone className="h-4 w-4 shrink-0 text-accent" />+234 000 000 0000</li>
+              <li className="flex items-center gap-2"><Mail className="h-4 w-4 shrink-0 text-accent" />hello@oikinvestment.com</li>
             </ul>
           </div>
         </div>
-        <div className="mt-14 flex flex-col items-center justify-between gap-4 border-t border-white/10 pt-8 text-xs text-primary-foreground/50 sm:flex-row">
-          <p>© {new Date().getFullYear()} OiK Investment Limited. All rights reserved.</p>
-          <p>Turning Properties into Possibilities.</p>
-        </div>
+        <div className="mt-14 flex flex-col items-center justify-between gap-4 border-t border-white/10 pt-8 text-xs text-primary-foreground/50 sm:flex-row"><p>© {new Date().getFullYear()} OiK Investment Limited. All rights reserved.</p><p>Turning Properties into Possibilities.</p></div>
       </div>
     </footer>
   );
