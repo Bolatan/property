@@ -1,20 +1,25 @@
-export type UserRole = 'seeker' | 'owner' | 'agent' | 'developer' | 'admin' | 'business';
+export type UserRole = 'seeker' | 'buyer' | 'tenant' | 'owner' | 'agent' | 'developer' | 'admin' | 'business';
 
 export interface Property {
   _id: string;
   listingId?: string;
   ownerId?: string;
+  agentId?: string;
   title: string;
   location: string;
   state: string;
   type: 'land' | 'house' | 'apartment' | 'commercial';
-  status: 'for-sale' | 'rent' | 'sold';
+  status: 'for-sale' | 'rent' | 'sold' | 'lease';
+  listingStatus?: 'draft' | 'pending' | 'available' | 'sold' | 'rented' | 'withdrawn' | 'suspended';
   price: number;
   priceLabel?: string;
   bedrooms: number;
   bathrooms: number;
+  parkingSpaces?: number;
   areaSqm: number;
   image: string;
+  images?: string[];
+  virtualTourUrl?: string;
   description: string;
   featured: boolean;
   verified?: boolean;
@@ -27,8 +32,10 @@ export interface Inquiry {
   phone: string;
   message: string;
   propertyId?: string | null;
+  propertyTitle?: string;
   createdAt?: string;
   ownerId?: string;
+  status?: string;
 }
 
 export interface UserProfile {
@@ -38,8 +45,12 @@ export interface UserProfile {
   role: UserRole;
   createdAt: string;
   phone?: string;
+  whatsapp?: string;
+  publicContact?: boolean;
   organization?: string;
   verified?: boolean;
+  emailVerified?: boolean;
+  isActive?: boolean;
 }
 
 export function formatNaira(value: number): string {
