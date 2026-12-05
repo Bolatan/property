@@ -32,7 +32,13 @@ class MiniMongoCollection<T extends object> implements DataCollection<T> {
         toArray: async () => {
           const rows = memoryStore[this.name] ?? [];
           const docs = rows.map((row) => ({ ...row })) as Array<T & { _id: { toHexString(): string } }>;
-          if (selector.featured) docs.sort((a, b) => selector.featured! * (Number(b.featured) - Number(a.featured)));
+          if (selector.featured) {
+            docs.sort((a, b) => {
+              const aFeatured = Number((a as unknown as Record<string, unknown>).featured);
+              const bFeatured = Number((b as unknown as Record<string, unknown>).featured);
+              return selector.featured! * (bFeatured - aFeatured);
+            });
+          }
           return docs;
         },
       }),
