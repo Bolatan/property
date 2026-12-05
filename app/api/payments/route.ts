@@ -29,12 +29,14 @@ export async function POST(request: NextRequest) {
       amount = Number(process.env.FEATURED_LISTING_PRICE_KOBO);
       if (!Number.isSafeInteger(amount) || amount <= 0) return error('Featured listing pricing is not configured.', 503);
     } else {
-      plan = typeof body.plan === 'string' ? body.plan : '';
-      const prices: Record<string, number> = {
+      const requestedPlan = typeof body.plan === 'string' ? body.plan : '';
+      if (requestedPlan !== 'monthly' && requestedPlan !== 'annual') return error('Choose a valid monthly or annual plan.', 400);
+      plan = requestedPlan;
+      const prices: Record<'monthly' | 'annual', number> = {
         monthly: Number(process.env.AGENCY_MONTHLY_PRICE_KOBO),
         annual: Number(process.env.AGENCY_ANNUAL_PRICE_KOBO),
       };
-      amount = prices[plan];
+      amount = prices[requestedPlan];
       if (!['agent', 'owner', 'developer'].includes(auth.user.role)) return error('This account type cannot subscribe.', 403);
       if (!Number.isSafeInteger(amount) || amount <= 0) return error('Subscription pricing is not configured.', 503);
     }
