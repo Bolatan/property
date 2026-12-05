@@ -19,7 +19,7 @@ export async function POST(request: NextRequest) {
     if (!['featured_listing', 'subscription'].includes(kind)) return error('Unsupported payment service.', 400);
     let amount: number;
     let targetId: string | undefined;
-    let plan: string | undefined;
+    let plan: 'monthly' | 'annual' | undefined;
     if (kind === 'featured_listing') {
       targetId = typeof body.listingId === 'string' ? body.listingId : '';
       if (!targetId) return error('A listing ID is required.', 400);
@@ -36,7 +36,7 @@ export async function POST(request: NextRequest) {
         monthly: Number(process.env.AGENCY_MONTHLY_PRICE_KOBO),
         annual: Number(process.env.AGENCY_ANNUAL_PRICE_KOBO),
       };
-      amount = prices[requestedPlan];
+      amount = prices[plan];
       if (!['agent', 'owner', 'developer'].includes(auth.user.role)) return error('This account type cannot subscribe.', 403);
       if (!Number.isSafeInteger(amount) || amount <= 0) return error('Subscription pricing is not configured.', 503);
     }
@@ -112,7 +112,6 @@ export async function PUT(request: NextRequest) {
     if (event.event !== 'charge.success' || typeof event.data?.reference !== 'string') return NextResponse.json({ received: true });
     const payment = await (await Payments()).findOne({ reference: event.data.reference });
     if (!payment || Number(event.data.amount) !== payment.amount || event.data.currency !== payment.currency || payment.status === 'success') return NextResponse.json({ received: true });
-    // Webhook confirms the payment record. Service activation is performed by the authenticated verify endpoint.
     await (await Payments()).updateOne({ reference: payment.reference, status: 'pending' }, { $set: { status: 'success', paidAt: event.data.paid_at || new Date().toISOString(), gatewayResponse: { channel: event.data.channel, transaction_date: event.data.transaction_date, source: 'webhook' } } });
     return NextResponse.json({ received: true });
   } catch (cause) {

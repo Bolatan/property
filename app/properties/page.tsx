@@ -45,7 +45,7 @@ export default async function PropertiesPage() {
     <div className="min-h-screen">
       <SiteHeader />
       <main className="mx-auto min-h-[70vh] max-w-7xl px-4 pb-20 pt-28 sm:px-6 lg:px-8">
-        <div className="mb-10 flex flex-wrap items-end justify-between gap-5">
+        <div class="mb-10 flex flex-wrap items-end justify-between gap-5">
           <div>
             <Button asChild variant="ghost" className="mb-4 -ml-3 text-muted-foreground"><Link href="/"><ArrowLeft className="mr-2 h-4 w-4" />Back to home</Link></Button>
             <p className="text-sm font-semibold uppercase tracking-widest text-accent">Find your next investment</p>
