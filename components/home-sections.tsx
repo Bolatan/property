@@ -4,6 +4,7 @@ import { useReveal } from '@/hooks/use-reveal';
 import { ArrowRight, FileSignature, Quote, Search, Sparkles } from 'lucide-react';
 import Link from 'next/link';
 import { formatNaira, type Property } from '@/lib/property-types';
+import { imgSrc } from '@/lib/img-src';
 
 interface Step {
   icon: 'search' | 'sparkles' | 'file-signature';
@@ -101,7 +102,7 @@ export default function HomeSections({
               <div className={`${i === 0 ? 'aspect-[3/4]' : 'aspect-[4/3]'} w-full overflow-hidden`}>
                 {/* eslint-disable-next-line @next/next/no-img-element */}
                 <img
-                  src={p.image}
+                  src={imgSrc(p.image)}
                   alt={p.state}
                   className="h-full w-full object-cover transition-transform duration-500 group-hover:scale-105"
                   loading="lazy"
@@ -154,7 +155,7 @@ export default function HomeSections({
               <div className="aspect-[16/10] overflow-hidden">
                 {/* eslint-disable-next-line @next/next/no-img-element */}
                 <img
-                  src={a.image}
+                  src={imgSrc(a.image)}
                   alt={a.title}
                   className="h-full w-full object-cover transition-transform duration-500 group-hover:scale-105"
                   loading="lazy"

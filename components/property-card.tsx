@@ -2,6 +2,7 @@ import { Bath, BedDouble, MapPin, Maximize } from 'lucide-react';
 import Link from 'next/link';
 import { Badge } from '@/components/ui/badge';
 import { formatNaira } from '@/lib/property-types';
+import { imgSrc } from '@/lib/img-src';
 import type { Property } from '@/lib/property-types';
 
 export default function PropertyCard({ property }: { property: Property }) {
@@ -10,7 +11,7 @@ export default function PropertyCard({ property }: { property: Property }) {
     <Link href={`/properties/${encodeURIComponent(property.listingId || property._id)}`} className="group block overflow-hidden rounded-2xl border border-border bg-card shadow-sm transition-all duration-300 hover:-translate-y-1 hover:shadow-xl">
       <article>
         <div className="relative aspect-[4/3] overflow-hidden">
-          {/* eslint-disable-next-line @next/next/no-img-element */}<img src={property.images?.[0] || property.image} alt={property.title} className="h-full w-full object-cover transition-transform duration-500 group-hover:scale-105" loading="lazy" />
+          {/* eslint-disable-next-line @next/next/no-img-element */}<img src={imgSrc(property.images?.[0] || property.image)} alt={property.title} className="h-full w-full object-cover transition-transform duration-500 group-hover:scale-105" loading="lazy" />
           <div className="absolute inset-x-0 bottom-0 h-24 bg-gradient-to-t from-black/60 to-transparent" />
           <Badge className={`absolute left-3 top-3 rounded-full px-3 py-1 text-xs font-semibold ${property.status === 'rent' ? 'bg-sky-700' : property.status === 'sold' ? 'bg-neutral-700' : 'bg-accent'}`}>{statusLabel}</Badge>
           {property.featured && <Badge className="absolute right-3 top-3 rounded-full bg-primary px-3 py-1 text-xs font-semibold">Featured</Badge>}

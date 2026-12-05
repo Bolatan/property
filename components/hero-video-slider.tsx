@@ -11,6 +11,7 @@ import {
   Play,
 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
+import { imgSrc } from '@/lib/img-src';
 
 const slides = [
   {
@@ -77,7 +78,7 @@ export default function HeroVideoSlider() {
     >
       <div
         className="absolute inset-0 bg-cover bg-center transition-opacity duration-700"
-        style={{ backgroundImage: `url('${activeSlide.poster}')` }}
+        style={{ backgroundImage: `url('${imgSrc(activeSlide.poster)}')` }}
         aria-hidden="true"
       />
       <video
@@ -88,7 +89,7 @@ export default function HeroVideoSlider() {
         loop
         playsInline
         preload="metadata"
-        poster={activeSlide.poster}
+        poster={imgSrc(activeSlide.poster)}
         aria-hidden="true"
       >
         <source src={activeSlide.video} type="video/mp4" />
