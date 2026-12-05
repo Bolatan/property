@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { Inspections, Users } from '@/lib/models';
+import { Inspections } from '@/lib/models';
 import { getAuthenticatedUser } from '@/lib/next-auth';
 
 export const dynamic = 'force-dynamic';
@@ -33,7 +33,9 @@ export async function PATCH(request: NextRequest, { params }: { params: { id: st
       if (!candidate || Number.isNaN(candidate.getTime()) || candidate.getTime() <= Date.now()) return NextResponse.json({ error: 'Choose a future inspection date and time.' }, { status: 400 });
       newTime = candidate.toISOString();
     }
-    await inspectionCollection.updateOne({ id: params.id }, { $set: { status, confirmedAt: newTime || null, updatedAt: new Date().toISOString() } });
+    const updateFields: { status: typeof status; updatedAt: string; confirmedAt?: string } = { status, updatedAt: new Date().toISOString() };
+    if (newTime) updateFields.confirmedAt = newTime;
+    await inspectionCollection.updateOne({ id: params.id }, { $set: updateFields });
     await notifyRequester(inspection.requesterEmail, inspection.propertyTitle, status, newTime);
     return NextResponse.json({ ok: true, status, confirmedAt: newTime || null });
   } catch (error) {
