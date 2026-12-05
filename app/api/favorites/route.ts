@@ -30,8 +30,9 @@ export async function POST(request: NextRequest) {
     const canonicalId = property.listingId || String(property._id);
     const saved = new Set(auth.user.savedPropertyIds || []);
     saved.add(canonicalId);
-    await (await Users()).updateOne({ id: auth.user.id }, { $set: { savedPropertyIds: [...saved] } });
-    return NextResponse.json({ ok: true, savedPropertyIds: [...saved] });
+    const savedPropertyIds = Array.from(saved);
+    await (await Users()).updateOne({ id: auth.user.id }, { $set: { savedPropertyIds } });
+    return NextResponse.json({ ok: true, savedPropertyIds });
   } catch (error) {
     console.error('Favorite save failed', error);
     return NextResponse.json({ error: 'Unable to save property.' }, { status: 500 });
