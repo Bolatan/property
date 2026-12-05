@@ -5,6 +5,8 @@ import type { Inquiry, Inspection, Property, UserProfile } from './property-type
 export type PropertyDoc = Omit<Property, '_id'>;
 export type InquiryDoc = Inquiry;
 export type InspectionDoc = Inspection;
+export type AuditEvent = { actorId: string; action: string; targetType: string; targetId: string; details?: Record<string, unknown>; createdAt: string };
+export type ContentDocument = { key: string; value: unknown; updatedAt: string; updatedBy: string };
 export type UserDoc = UserProfile & {
   passwordHash: string;
   passwordSalt: string;
@@ -17,11 +19,9 @@ export type UserDoc = UserProfile & {
   passwordResetExpiresAt?: string | null;
 };
 
-export const Properties = async (): Promise<Collection<PropertyDoc>> =>
-  (await getMongoDb()).collection<PropertyDoc>('properties');
-export const Inquiries = async (): Promise<Collection<InquiryDoc>> =>
-  (await getMongoDb()).collection<InquiryDoc>('inquiries');
-export const Inspections = async (): Promise<Collection<InspectionDoc>> =>
-  (await getMongoDb()).collection<InspectionDoc>('inspections');
-export const Users = async (): Promise<Collection<UserDoc>> =>
-  (await getMongoDb()).collection<UserDoc>('users');
+export const Properties = async (): Promise<Collection<PropertyDoc>> => (await getMongoDb()).collection<PropertyDoc>('properties');
+export const Inquiries = async (): Promise<Collection<InquiryDoc>> => (await getMongoDb()).collection<InquiryDoc>('inquiries');
+export const Inspections = async (): Promise<Collection<InspectionDoc>> => (await getMongoDb()).collection<InspectionDoc>('inspections');
+export const Users = async (): Promise<Collection<UserDoc>> => (await getMongoDb()).collection<UserDoc>('users');
+export const AuditEvents = async (): Promise<Collection<AuditEvent>> => (await getMongoDb()).collection<AuditEvent>('audit_events');
+export const SiteContent = async (): Promise<Collection<ContentDocument>> => (await getMongoDb()).collection<ContentDocument>('site_content');

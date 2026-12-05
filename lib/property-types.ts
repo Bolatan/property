@@ -34,8 +34,9 @@ export interface Inquiry {
   propertyId?: string | null;
   propertyTitle?: string;
   createdAt?: string;
-  ownerId?: string;
-  status?: string;
+  ownerId?: string | null;
+  requesterId?: string;
+  status?: 'new' | 'contacted' | 'qualified' | 'inspection' | 'converted' | 'closed' | string;
 }
 
 export type InspectionStatus = 'requested' | 'approved' | 'rejected' | 'rescheduled' | 'cancelled' | 'completed';
@@ -56,6 +57,12 @@ export interface Inspection {
   updatedAt: string;
 }
 
+export interface AgentProfile {
+  biography?: string;
+  photograph?: string;
+  agency?: string;
+  publicContact?: boolean;
+}
 export interface UserProfile {
   id: string;
   email: string;
@@ -69,6 +76,8 @@ export interface UserProfile {
   verified?: boolean;
   emailVerified?: boolean;
   isActive?: boolean;
+  savedPropertyIds?: string[];
+  agentProfile?: AgentProfile;
 }
 
 export function formatNaira(value: number): string {
