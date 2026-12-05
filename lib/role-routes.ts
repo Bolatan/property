@@ -209,7 +209,7 @@ router.patch('/api/auth/profile', requireRoles('buyer', 'tenant', 'owner', 'agen
   try {
     const user = res.locals.user as UserDoc;
     const organizationValue = typeof organization === 'string' ? organization.trim().slice(0, 160) : '';
-    await (await Users()).updateOne({ id: user.id }, { $set: { name: name.trim().slice(0, 120), phone: phone.trim().slice(0, 40), organization: organizationValue || null } });
+    await (await Users()).updateOne({ id: user.id }, { $set: { name: name.trim().slice(0, 120), phone: phone.trim().slice(0, 40), organization: organizationValue || undefined } });
     const updated = { ...user, name: name.trim().slice(0, 120), phone: phone.trim().slice(0, 40), organization: organizationValue || undefined };
     res.json({ user: publicUser(updated) });
   } catch (error) { console.error('Profile update failed', error); res.status(500).json({ error: 'Unable to update profile.' }); }
