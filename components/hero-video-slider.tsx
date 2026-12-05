@@ -21,7 +21,7 @@ const slides = [
       'More than a real estate company — your trusted partner in land ownership, home acquisition, wealth creation and development across Nigeria and beyond.',
     location: 'Lagos · Ogun · Ibeju-Lekki',
     video:
-      'https://videos.pexels.com/video-files/3130284/3130284-hd_1920_1080_30fps.mp4',
+      'https://videos.pexels.com/video-files/5072388/5072388-hd_1920_1080_30fps.mp4',
     poster:
       'https://images.unsplash.com/photo-1600596542815-ffad4c1539a9?auto=format&fit=crop&w=1920&q=85',
   },
@@ -32,7 +32,7 @@ const slides = [
       'Discover thoughtfully selected homes and apartments in thriving communities, backed by guidance you can trust.',
     location: 'Verified homes · Personal guidance',
     video:
-      'https://videos.pexels.com/video-files/3129671/3129671-hd_1920_1080_30fps.mp4',
+      'https://videos.pexels.com/video-files/7578552/7578552-hd_1920_1080_30fps.mp4',
     poster:
       'https://images.unsplash.com/photo-1600607687939-ce8a6c25118c?auto=format&fit=crop&w=1920&q=85',
   },
@@ -43,9 +43,9 @@ const slides = [
       'Explore land and investment opportunities across Nigeria with clear information and a team ready to help.',
     location: 'Land · Homes · Investment',
     video:
-      'https://videos.pexels.com/video-files/3130282/3130282-hd_1920_1080_30fps.mp4',
+      'https://videos.pexels.com/video-files/2098989/2098989-hd_1920_1080_30fps.mp4',
     poster:
-      'https://images.unsplash.com/photo-1600585154340-be6161a56a0c?auto=format&fit=crop&w=1920&q=85',
+      'https://images.unsplash.com/photo-1500382017468-9049fed747ef?auto=format&fit=crop&w=1920&q=85',
   },
 ];
 
