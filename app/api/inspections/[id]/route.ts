@@ -1,18 +1,14 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { Inspections } from '@/lib/models';
 import { getAuthenticatedUser } from '@/lib/next-auth';
+import { emailConfigured, sendMail } from '@/lib/mailer';
 
 export const dynamic = 'force-dynamic';
 
 async function notifyRequester(email: string, title: string, status: string, time?: string) {
-  const apiKey = process.env.RESEND_API_KEY;
-  const from = process.env.EMAIL_FROM;
-  if (!apiKey || !from) return;
+  if (!emailConfigured()) return;
   try {
-    await fetch('https://api.resend.com/emails', {
-      method: 'POST', headers: { Authorization: `Bearer ${apiKey}`, 'Content-Type': 'application/json' },
-      body: JSON.stringify({ from, to: [email], subject: `Inspection ${status}: ${title}`, text: `Your inspection request for ${title} was ${status}${time ? ` for ${new Date(time).toLocaleString()}` : ''}.` }),
-    });
+    await sendMail({ to: email, subject: `Inspection ${status}: ${title}`, text: `Your inspection request for ${title} was ${status}${time ? ` for ${new Date(time).toLocaleString()}` : ''}.` });
   } catch (error) { console.error('Inspection update notification failed', error); }
 }
 

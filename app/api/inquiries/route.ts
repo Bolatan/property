@@ -2,13 +2,14 @@ import { ObjectId } from 'mongodb';
 import { NextRequest, NextResponse } from 'next/server';
 import { AuditEvents, Inquiries, Properties, Users } from '@/lib/models';
 import { getAuthenticatedUser } from '@/lib/next-auth';
+import { emailConfigured, sendMail } from '@/lib/mailer';
 
 export const dynamic = 'force-dynamic';
 function jsonError(message: string, status: number) { return NextResponse.json({ error: message }, { status }); }
 async function notifyResponsibleParty(email: string | undefined, title: string, name: string) {
-  const apiKey = process.env.RESEND_API_KEY; const from = process.env.EMAIL_FROM; const appUrl = process.env.APP_URL;
-  if (!email || !apiKey || !from || !appUrl) return;
-  try { await fetch('https://api.resend.com/emails', { method: 'POST', headers: { Authorization: `Bearer ${apiKey}`, 'Content-Type': 'application/json' }, body: JSON.stringify({ from, to: [email], subject: `New enquiry: ${title}`, text: `${name} sent a property enquiry for ${title}. Sign in to your OiK account to review it: ${appUrl.replace(/\/$/, '')}/account/inquiries` }) }); }
+  if (!email || !emailConfigured()) return;
+  const appUrl = (process.env.APP_URL || '').replace(/\/$/, '');
+  try { await sendMail({ to: email, subject: `New enquiry: ${title}`, text: `${name} sent a property enquiry for ${title}. Sign in to your OiK account to review it${appUrl ? `: ${appUrl}/account/inquiries` : '.'}` }); }
   catch (error) { console.error('Inquiry notification could not be sent', error); }
 }
 export async function GET(request: NextRequest) {

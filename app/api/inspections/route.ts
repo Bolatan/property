@@ -2,20 +2,15 @@ import { randomUUID } from 'crypto';
 import { NextRequest, NextResponse } from 'next/server';
 import { Inspections, Properties, Users } from '@/lib/models';
 import { getAuthenticatedUser } from '@/lib/next-auth';
+import { emailConfigured, sendMail } from '@/lib/mailer';
 
 export const dynamic = 'force-dynamic';
 const emailPattern = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
 async function sendNotice(to: string | undefined, subject: string, text: string) {
-  const apiKey = process.env.RESEND_API_KEY;
-  const from = process.env.EMAIL_FROM;
-  if (!to || !apiKey || !from) return;
+  if (!to || !emailConfigured()) return;
   try {
-    await fetch('https://api.resend.com/emails', {
-      method: 'POST',
-      headers: { Authorization: `Bearer ${apiKey}`, 'Content-Type': 'application/json' },
-      body: JSON.stringify({ from, to: [to], subject, text }),
-    });
+    await sendMail({ to, subject, text });
   } catch (error) {
     console.error('Inspection notification failed', error);
   }

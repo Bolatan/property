@@ -18,7 +18,7 @@ export default function ContactForm() {
 
     const form = new FormData(e.currentTarget);
     try {
-      const res = await fetch('/api/inquiries', {
+      const res = await fetch('/api/contact', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
@@ -26,6 +26,7 @@ export default function ContactForm() {
           email: form.get('email'),
           phone: form.get('phone'),
           message: form.get('message'),
+          website: form.get('website'),
         }),
       });
       const data = await res.json();
@@ -57,7 +58,7 @@ export default function ContactForm() {
   return (
     <form
       onSubmit={handleSubmit}
-      className="space-y-4 rounded-2xl border border-border bg-card p-6 shadow-sm sm:p-8"
+      className="relative space-y-4 rounded-2xl border border-border bg-card p-6 shadow-sm sm:p-8"
     >
       <div className="grid gap-4 sm:grid-cols-2">
         <div className="space-y-2">
@@ -82,6 +83,10 @@ export default function ContactForm() {
           rows={4}
           placeholder="Tell us what you're looking for — budget, preferred location, timeline…"
         />
+      </div>
+      <div aria-hidden="true" className="absolute left-[-9999px] h-0 w-0 overflow-hidden">
+        <label htmlFor="website">Leave this field empty</label>
+        <input id="website" name="website" type="text" tabIndex={-1} autoComplete="off" />
       </div>
       {status === 'error' && (
         <p className="rounded-lg bg-error/10 px-4 py-3 text-sm text-error">{error}</p>

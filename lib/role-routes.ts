@@ -2,6 +2,7 @@ import { Router, type Request, type Response, type NextFunction } from 'express'
 import { createHash, createHmac, randomBytes, randomUUID, scryptSync, timingSafeEqual } from 'crypto';
 import { Inquiries, Properties, Users, type PropertyDoc, type UserDoc } from './models';
 import type { UserProfile, UserRole } from './property-types';
+import { emailConfigured, sendMail } from './mailer';
 
 const router = Router();
 const PUBLIC_ROLES: UserRole[] = ['buyer', 'tenant', 'owner', 'agent', 'developer'];
@@ -76,19 +77,12 @@ function validEmail(value: unknown): value is string {
   return typeof value === 'string' && /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(value.trim());
 }
 async function sendAccountEmail(to: string, subject: string, text: string, link: string) {
-  const apiKey = process.env.RESEND_API_KEY;
-  const from = process.env.EMAIL_FROM;
-  const appUrl = process.env.APP_URL;
-  if (process.env.NODE_ENV !== 'production' && (!apiKey || !from || !appUrl)) {
+  if (process.env.NODE_ENV !== 'production' && (!emailConfigured() || !process.env.APP_URL)) {
     console.info(`[local account email] ${to}: ${link}`);
     return;
   }
-  if (!apiKey || !from || !appUrl) throw new Error('Configure RESEND_API_KEY, EMAIL_FROM, and APP_URL to enable account emails.');
-  const response = await fetch('https://api.resend.com/emails', {
-    method: 'POST', headers: { Authorization: `Bearer ${apiKey}`, 'Content-Type': 'application/json' },
-    body: JSON.stringify({ from, to: [to], subject, text: `${text}\n\n${link}` }),
-  });
-  if (!response.ok) throw new Error(`Email provider returned ${response.status}.`);
+  if (!emailConfigured() || !process.env.APP_URL) throw new Error('Configure SMTP_HOST, SMTP_USER, SMTP_PASS, EMAIL_FROM and APP_URL to enable account emails.');
+  await sendMail({ to, subject, text: `${text}\n\n${link}` });
 }
 function appUrl(path: string) { return `${(process.env.APP_URL || 'http://localhost:3000').replace(/\/$/, '')}${path}`; }
 function rawEmailToken() { return randomBytes(32).toString('base64url'); }
