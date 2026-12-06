@@ -62,23 +62,24 @@ export default function ContactForm() {
     >
       <div className="grid gap-4 sm:grid-cols-2">
         <div className="space-y-2">
-          <Label htmlFor="name">Full name</Label>
-          <Input id="name" name="name" required placeholder="Adaeze Okafor" />
+          <Label htmlFor="name" className="text-black">Full name</Label>
+          <Input id="name" name="name" className="text-black" required placeholder="Adaeze Okafor" />
         </div>
         <div className="space-y-2">
-          <Label htmlFor="email">Email</Label>
-          <Input id="email" name="email" type="email" required placeholder="you@example.com" />
+          <Label htmlFor="email" className="text-black">Email</Label>
+          <Input id="email" name="email" type="email" className="text-black" required placeholder="you@example.com" />
         </div>
       </div>
       <div className="space-y-2">
-        <Label htmlFor="phone">Phone / WhatsApp</Label>
-        <Input id="phone" name="phone" required placeholder="+234 800 000 0000" />
+        <Label htmlFor="phone" className="text-black">Phone / WhatsApp</Label>
+        <Input id="phone" name="phone" className="text-black" required placeholder="+234 800 000 0000" />
       </div>
       <div className="space-y-2">
-        <Label htmlFor="message">Message</Label>
+        <Label htmlFor="message" className="text-black">Message</Label>
         <Textarea
           id="message"
           name="message"
+          className="text-black"
           required
           rows={4}
           placeholder="Tell us what you're looking for — budget, preferred location, timeline…"
