@@ -49,8 +49,21 @@ export async function POST(request: NextRequest) {
   const email = typeof body.email === 'string' ? body.email.trim().toLowerCase() : '';
   const phone = typeof body.phone === 'string' ? body.phone.trim() : '';
   const message = typeof body.message === 'string' ? body.message.trim() : '';
-  if (name.length < 2 || !EMAIL_PATTERN.test(email) || phone.length < 7 || message.length < 5) {
-    return jsonError('Please enter your name, a valid email, your phone number and a message.', 400);
+
+  const errors: string[] = [];
+  if (name.length < 2) errors.push('full name (at least 2 characters)');
+  if (!EMAIL_PATTERN.test(email)) errors.push('a valid email address');
+  if (phone.length < 7) errors.push('a phone number (at least 7 digits)');
+  if (message.length < 5) errors.push('a message (at least a few words)');
+
+  if (errors.length > 0) {
+    const list =
+      errors.length === 1
+        ? errors[0]
+        : errors.length === 2
+          ? `${errors[0]} and ${errors[1]}`
+          : `${errors.slice(0, -1).join(', ')}, and ${errors[errors.length - 1]}`;
+    return jsonError(`Please enter ${list}.`, 400);
   }
 
   const forwarded = request.headers.get('x-forwarded-for');
