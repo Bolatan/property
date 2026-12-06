@@ -53,15 +53,24 @@ export default function SiteHeader() {
             onMouseEnter={() => setAboutHover(true)}
             onMouseLeave={() => setAboutHover(false)}
           >
-            <button
-              type="button"
-              className="flex items-center gap-1 text-sm font-medium text-foreground transition hover:text-accent"
-              aria-expanded={aboutOpen}
-              aria-haspopup="menu"
-              onClick={() => setAboutPinned((v) => !v)}
-            >
-              About <ChevronDown className={`h-3.5 w-3.5 transition-transform ${aboutOpen ? 'rotate-180' : ''}`} />
-            </button>
+            <div className="flex items-center gap-1">
+              <Link
+                href="/#about"
+                className="text-sm font-medium text-foreground transition hover:text-accent"
+              >
+                About
+              </Link>
+              <button
+                type="button"
+                className="flex items-center text-foreground transition hover:text-accent"
+                aria-expanded={aboutOpen}
+                aria-haspopup="menu"
+                aria-label="About submenu"
+                onClick={() => setAboutPinned((v) => !v)}
+              >
+                <ChevronDown className={`h-3.5 w-3.5 transition-transform ${aboutOpen ? 'rotate-180' : ''}`} />
+              </button>
+            </div>
             {aboutOpen && (
               <div role="menu" className="absolute left-0 top-full w-44 pt-2">
                 <div className="overflow-hidden rounded-xl border border-border bg-card py-1 shadow-lg">
@@ -81,8 +90,8 @@ export default function SiteHeader() {
       </div>
       {open && <div className="max-h-[calc(100vh-4rem)] overflow-y-auto border-t bg-background px-4 pb-6 pt-3 text-foreground xl:hidden">
         {links.map((link) => <Link key={link.href} href={link.href} onClick={() => setOpen(false)} className="block py-3 text-base font-medium">{link.label}</Link>)}
-        <p className="mb-1 mt-4 text-xs font-semibold uppercase tracking-widest text-muted-foreground">About</p>
-        {aboutSublinks.map((sub) => <Link key={sub.href} href={sub.href} onClick={() => setOpen(false)} className="block py-2 pl-3 text-base font-medium">{sub.label}</Link>)}
+        <Link href="/#about" onClick={() => setOpen(false)} className="block py-3 text-base font-medium">About</Link>
+        {aboutSublinks.map((sub) => <Link key={sub.href} href={sub.href} onClick={() => setOpen(false)} className="block py-2 pl-3 text-base font-medium text-muted-foreground">{sub.label}</Link>)}
         <Link href="/account" onClick={() => setOpen(false)} className="block py-3 text-base font-medium">Account / Dashboard</Link>
         <Button asChild className="mt-3 w-full rounded-full bg-primary"><a href="https://wa.me/2340000000000" target="_blank" rel="noreferrer">Talk to Us</a></Button>
       </div>}
