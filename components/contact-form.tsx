@@ -46,7 +46,7 @@ export default function ContactForm() {
     return (
       <div className="flex flex-col items-center gap-4 rounded-2xl border border-border bg-card p-10 text-center shadow-sm">
         <CheckCircle2 className="h-12 w-12 text-success" />
-        <h3 className="font-display text-2xl font-semibold">Message received</h3>
+        <h3 className="font-display text-2xl font-semibold text-black">Message received</h3>
         <p className="max-w-sm text-sm text-muted-foreground">
           Thank you for reaching out. One of our advisors will get back to you
           within one business day.
