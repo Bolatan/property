@@ -15,3 +15,7 @@ Paid featured listings and monthly/annual agency subscriptions use Paystack-host
 ## Deployment and operations
 
 Provision the first administrator using `POST /api/auth/bootstrap-admin` with `ADMIN_BOOTSTRAP_KEY`; disable/rotate the key after setup. Run `npm run dev`, `npm run build`, or `npm run start:api`. Configure MongoDB backups, restore testing, monitoring, rate limits, privacy retention, and accessibility review for production; those operational controls depend on hosting/provider setup and are not guaranteed by application code alone.
+
+## Team page staff
+
+The `/team` page lists the people in `lib/staff.ts`. Edit that file to add, change or remove staff (name, title, bio, optional photo, email, phone and LinkedIn). To use a photo, upload the image to `public/staff/` and set `photo: '/staff/<file name>'`. The three sample profiles marked `placeholder: true` should be replaced with real people. Separately, agents an administrator has marked verified (Admin dashboard, "Verify agent") appear under "Verified property agents".
