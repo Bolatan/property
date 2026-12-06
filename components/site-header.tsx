@@ -1,7 +1,7 @@
 'use client';
 
 import Link from 'next/link';
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Building2, ChevronDown, Menu, Phone, UserCircle, X } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 
@@ -21,12 +21,25 @@ const links = [
 export default function SiteHeader() {
   const [scrolled, setScrolled] = useState(false);
   const [open, setOpen] = useState(false);
-  const [aboutOpen, setAboutOpen] = useState(false);
+  // Hover opens the About menu temporarily; a click pins it open so the click can't cancel the hover.
+  const [aboutHover, setAboutHover] = useState(false);
+  const [aboutPinned, setAboutPinned] = useState(false);
+  const aboutOpen = aboutHover || aboutPinned;
+  const aboutRef = useRef<HTMLDivElement>(null);
   useEffect(() => {
     const onScroll = () => setScrolled(window.scrollY > 24);
     onScroll(); window.addEventListener('scroll', onScroll, { passive: true });
     return () => window.removeEventListener('scroll', onScroll);
   }, []);
+  useEffect(() => {
+    if (!aboutOpen) return;
+    const closeIfOutside = (event: MouseEvent | TouchEvent) => { if (aboutRef.current && !aboutRef.current.contains(event.target as Node)) setAboutPinned(false); };
+    const closeOnEscape = (event: KeyboardEvent) => { if (event.key === 'Escape') { setAboutPinned(false); setAboutHover(false); } };
+    document.addEventListener('mousedown', closeIfOutside);
+    document.addEventListener('touchstart', closeIfOutside);
+    document.addEventListener('keydown', closeOnEscape);
+    return () => { document.removeEventListener('mousedown', closeIfOutside); document.removeEventListener('touchstart', closeIfOutside); document.removeEventListener('keydown', closeOnEscape); };
+  }, [aboutOpen]);
 
   return (
     <header className={`fixed inset-x-0 top-0 z-50 text-foreground transition-all duration-300 ${scrolled ? 'bg-background/95 shadow-sm backdrop-blur border-b border-border' : 'bg-background/60 backdrop-blur'}`}>
@@ -35,16 +48,17 @@ export default function SiteHeader() {
         <nav aria-label="Main navigation" className="hidden items-center gap-5 xl:flex">
           {links.map((link) => <Link key={link.href} href={link.href} className="text-sm font-medium text-foreground transition hover:text-accent">{link.label}</Link>)}
           <div
+            ref={aboutRef}
             className="relative"
-            onMouseEnter={() => setAboutOpen(true)}
-            onMouseLeave={() => setAboutOpen(false)}
+            onMouseEnter={() => setAboutHover(true)}
+            onMouseLeave={() => setAboutHover(false)}
           >
             <button
               type="button"
               className="flex items-center gap-1 text-sm font-medium text-foreground transition hover:text-accent"
               aria-expanded={aboutOpen}
               aria-haspopup="menu"
-              onClick={() => setAboutOpen((v) => !v)}
+              onClick={() => setAboutPinned((v) => !v)}
             >
               About <ChevronDown className={`h-3.5 w-3.5 transition-transform ${aboutOpen ? 'rotate-180' : ''}`} />
             </button>
@@ -52,7 +66,7 @@ export default function SiteHeader() {
               <div role="menu" className="absolute left-0 top-full w-44 pt-2">
                 <div className="overflow-hidden rounded-xl border border-border bg-card py-1 shadow-lg">
                   {aboutSublinks.map((sub) => (
-                    <Link key={sub.href} href={sub.href} role="menuitem" onClick={() => setAboutOpen(false)} className="block px-4 py-2.5 text-sm text-foreground transition hover:bg-muted hover:text-accent">{sub.label}</Link>
+                    <Link key={sub.href} href={sub.href} role="menuitem" onClick={() => { setAboutHover(false); setAboutPinned(false); }} className="block px-4 py-2.5 text-sm text-foreground transition hover:bg-muted hover:text-accent">{sub.label}</Link>
                   ))}
                 </div>
               </div>
