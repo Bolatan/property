@@ -348,8 +348,8 @@ export default function PipelinePage() {
                       <tr key={row.ownerId} className="border-b last:border-0">
                         <td className="py-2">{row.ownerName}</td>
                         <td className="py-2">{row.openDeals}</td>
-                        <td className="py-2">{formatMoney(row.weightedValue, row.currency as CurrencyCode || 'NGN')}</td>
-                        <td className="py-2">{formatMoney(row.committedValue, row.currency as CurrencyCode || 'NGN')}</td>
+                        <td className="py-2">{formatMoney(row.weightedValue, forecast.currency as CurrencyCode)}</td>
+                        <td className="py-2">{formatMoney(row.committedValue, forecast.currency as CurrencyCode)}</td>
                       </tr>
                     ))}
                   </tbody>

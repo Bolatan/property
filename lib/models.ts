@@ -1,4 +1,4 @@
-import type { Collection } from 'mongodb';
+import type { Collection, ObjectId } from 'mongodb';
 import { getMongoDb } from './mongo';
 import type { Inquiry, Inspection, Property, UserProfile } from './property-types';
 import type { Deal, Product, Quote, SalesPipeline } from './pipeline-types';
@@ -35,8 +35,8 @@ export type UserDoc = UserProfile & {
   passwordResetExpiresAt?: string | null;
 };
 
-export type PipelineDoc = Omit<SalesPipeline, '_id'> & { _id?: string };
-export type DealDoc = Omit<Deal, '_id'> & { _id?: string };
+export type PipelineDoc = Omit<SalesPipeline, '_id'> & { _id?: ObjectId };
+export type DealDoc = Omit<Deal, '_id'> & { _id?: ObjectId };
 export type ProductDoc = Omit<Product, '_id'> & { _id?: string };
 export type QuoteDoc = Omit<Quote, '_id'> & { _id?: string };
 

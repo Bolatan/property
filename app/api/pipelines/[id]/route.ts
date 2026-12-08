@@ -61,7 +61,7 @@ export async function PATCH(request: NextRequest, { params }: { params: { id: st
     await (await Pipelines()).updateMany({}, { $set: { isDefault: false } });
     update.isDefault = true;
   }
-  const result = await (await Pipelines()).findOneAndUpdate({ _id: id }, { $set: update }, { returnDocument: 'after' });
+  const result = await (await Pipelines()).findOneAndUpdate({ _id: id }, { $set: update }, { returnDocument: 'after', includeResultMetadata: false });
   if (!result) return NextResponse.json({ error: 'Pipeline not found.' }, { status: 404 });
   return NextResponse.json({ pipeline: serialize(result as Record<string, unknown>) });
 }

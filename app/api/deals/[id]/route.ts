@@ -148,7 +148,7 @@ export async function PATCH(request: NextRequest, { params }: { params: { id: st
     update.stageHistory = [...((existing.stageHistory as StageHistoryEntry[]) || []), entry];
   }
 
-  const result = await (await Deals()).findOneAndUpdate({ _id: id }, { $set: update }, { returnDocument: 'after' });
+  const result = await (await Deals()).findOneAndUpdate({ _id: id }, { $set: update }, { returnDocument: 'after', includeResultMetadata: false });
   if (!result) return NextResponse.json({ error: 'Deal not found.' }, { status: 404 });
   return NextResponse.json({ deal: serialize(result as Record<string, unknown>) });
 }
