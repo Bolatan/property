@@ -1,6 +1,7 @@
 import type { Collection } from 'mongodb';
 import { getMongoDb } from './mongo';
 import type { Inquiry, Inspection, Property, UserProfile } from './property-types';
+import type { Deal, Product, Quote, SalesPipeline } from './pipeline-types';
 
 export type PropertyDoc = Omit<Property, '_id'>;
 export type InquiryDoc = Inquiry;
@@ -34,6 +35,11 @@ export type UserDoc = UserProfile & {
   passwordResetExpiresAt?: string | null;
 };
 
+export type PipelineDoc = Omit<SalesPipeline, '_id'> & { _id?: string };
+export type DealDoc = Omit<Deal, '_id'> & { _id?: string };
+export type ProductDoc = Omit<Product, '_id'> & { _id?: string };
+export type QuoteDoc = Omit<Quote, '_id'> & { _id?: string };
+
 export const Properties = async (): Promise<Collection<PropertyDoc>> => (await getMongoDb()).collection<PropertyDoc>('properties');
 export const Inquiries = async (): Promise<Collection<InquiryDoc>> => (await getMongoDb()).collection<InquiryDoc>('inquiries');
 export const Inspections = async (): Promise<Collection<InspectionDoc>> => (await getMongoDb()).collection<InspectionDoc>('inspections');
@@ -41,3 +47,7 @@ export const Users = async (): Promise<Collection<UserDoc>> => (await getMongoDb
 export const AuditEvents = async (): Promise<Collection<AuditEvent>> => (await getMongoDb()).collection<AuditEvent>('audit_events');
 export const SiteContent = async (): Promise<Collection<ContentDocument>> => (await getMongoDb()).collection<ContentDocument>('site_content');
 export const Payments = async (): Promise<Collection<PaymentDoc>> => (await getMongoDb()).collection<PaymentDoc>('payments');
+export const Pipelines = async (): Promise<Collection<PipelineDoc>> => (await getMongoDb()).collection<PipelineDoc>('pipelines');
+export const Deals = async (): Promise<Collection<DealDoc>> => (await getMongoDb()).collection<DealDoc>('deals');
+export const Products = async (): Promise<Collection<ProductDoc>> => (await getMongoDb()).collection<ProductDoc>('products');
+export const Quotes = async (): Promise<Collection<QuoteDoc>> => (await getMongoDb()).collection<QuoteDoc>('quotes');
