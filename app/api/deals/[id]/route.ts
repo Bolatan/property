@@ -14,12 +14,8 @@ export const dynamic = 'force-dynamic';
 
 const STAFF_ROLES = new Set(['admin', 'business', 'agent', 'developer']);
 
-function oid(id: string) {
-  try {
-    return new ObjectId(id);
-  } catch {
-    return null;
-  }
+function oid(id: string): string | null {
+  return ObjectId.isValid(id) ? id : null;
 }
 
 function serialize(doc: Record<string, unknown>): Deal {

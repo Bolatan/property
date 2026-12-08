@@ -20,12 +20,8 @@ function serialize(doc: Record<string, unknown>): SalesPipeline {
   };
 }
 
-function oid(id: string) {
-  try {
-    return new ObjectId(id);
-  } catch {
-    return null;
-  }
+function oid(id: string): string | null {
+  return ObjectId.isValid(id) ? id : null;
 }
 
 export async function GET(request: NextRequest, { params }: { params: { id: string } }) {
