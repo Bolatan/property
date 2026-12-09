@@ -97,6 +97,9 @@ export default function AdminUsers() {
   const [createRole, setCreateRole] = useState<UserRole>('buyer');
   const [editingUser, setEditingUser] = useState<ManagedUser | null>(null);
   const [savingProfile, setSavingProfile] = useState(false);
+  const [savingPassword, setSavingPassword] = useState(false);
+  const [passwordFormError, setPasswordFormError] = useState('');
+  const [passwordFormNotice, setPasswordFormNotice] = useState('');
 
   const params = new URLSearchParams({ search, role, status, offset: String(offset) });
   const { data, error, isLoading, mutate } = useSWR<UserDirectory>(`/api/admin/users?${params}`, fetchDirectory);
@@ -187,6 +190,8 @@ export default function AdminUsers() {
       if (!response.ok) throw new Error(result.error || 'Unable to update this profile.');
       setNotice(`${editingUser.name || 'User'}’s profile was updated.`);
       setEditingUser(null);
+      setPasswordFormError('');
+      setPasswordFormNotice('');
       await mutate();
     } catch (cause) {
       setActionError(cause instanceof Error ? cause.message : 'Unable to update this profile.');
@@ -232,6 +237,43 @@ export default function AdminUsers() {
     }
   }
 
+  async function setUserPassword(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    if (!editingUser || editingUser.id === data?.viewerId || pendingId === editingUser.id || !editingUser.isActive || editingUser.emailVerified !== true) return;
+
+    const form = event.currentTarget;
+    const formData = new FormData(form);
+    const password = String(formData.get('password') || '');
+    const confirmPassword = String(formData.get('confirmPassword') || '');
+    if (password !== confirmPassword) {
+      setPasswordFormError('The passwords do not match.');
+      setPasswordFormNotice('');
+      return;
+    }
+    if (!window.confirm(`Set a new password for ${editingUser.name || editingUser.email}? Their existing sessions will be revoked.`)) return;
+
+    setSavingPassword(true);
+    setPasswordFormError('');
+    setPasswordFormNotice('');
+    setActionError('');
+    setNotice('');
+    try {
+      const response = await fetch(`/api/admin/users/${encodeURIComponent(editingUser.id)}/password`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ password }),
+      });
+      const result = await response.json();
+      if (!response.ok) throw new Error(result.error || 'Unable to set this password.');
+      form.reset();
+      setPasswordFormNotice(`${result.message} Share the temporary password through a separate secure channel.`);
+    } catch (cause) {
+      setPasswordFormError(cause instanceof Error ? cause.message : 'Unable to set this password.');
+    } finally {
+      setSavingPassword(false);
+    }
+  }
+
   const visibleStart = data?.total ? offset + 1 : 0;
   const visibleEnd = Math.min(offset + (data?.users.length || 0), data?.total || 0);
 
@@ -260,11 +302,11 @@ export default function AdminUsers() {
 
       {createOpen && <form onSubmit={createUser} className="mt-5 rounded-xl border bg-card p-5" aria-label="Add user form"><div><h3 className="font-semibold">Create an account</h3><p className="mt-1 text-sm text-muted-foreground">The user will receive a secure link to set their password.</p></div><div className="mt-4 grid gap-4 sm:grid-cols-2 lg:grid-cols-3"><label className="flex flex-col gap-2 text-sm font-medium">Full name<Input name="name" autoComplete="name" minLength={2} maxLength={120} required /></label><label className="flex flex-col gap-2 text-sm font-medium">Email address<Input name="email" type="email" autoComplete="email" maxLength={254} required /></label><label className="flex flex-col gap-2 text-sm font-medium">Phone number<Input name="phone" type="tel" autoComplete="tel" minLength={7} maxLength={40} /></label><label className="flex flex-col gap-2 text-sm font-medium">Organization <span className="font-normal text-muted-foreground">Optional</span><Input name="organization" autoComplete="organization" maxLength={160} /></label><label className="flex flex-col gap-2 text-sm font-medium">Account role<Select value={createRole} onValueChange={(value) => setCreateRole(value as UserRole)}><SelectTrigger aria-label="New account role"><SelectValue /></SelectTrigger><SelectContent><SelectGroup>{(data?.roles || []).map((item) => <SelectItem key={item} value={item}>{ROLE_LABELS[item]}</SelectItem>)}</SelectGroup></SelectContent></Select></label></div><div className="mt-5 flex justify-end"><Button type="submit" disabled={creating}>{creating ? 'Creating account…' : 'Create user'}</Button></div></form>}
 
-      <Dialog open={Boolean(editingUser)} onOpenChange={(open) => { if (!open && !savingProfile) setEditingUser(null); }}>
-        <DialogContent>
+      <Dialog open={Boolean(editingUser)} onOpenChange={(open) => { if (!open && !savingProfile && !savingPassword) { setEditingUser(null); setPasswordFormError(''); setPasswordFormNotice(''); } }}>
+        <DialogContent className="max-h-[90vh] overflow-y-auto">
           <DialogHeader>
             <DialogTitle>Edit user profile</DialogTitle>
-            <DialogDescription>Update profile details for {editingUser?.name || 'this account'}. Email stays unchanged; password resets use a secure email link.</DialogDescription>
+            <DialogDescription>Update profile details for {editingUser?.name || 'this account'} or set a temporary password. Email stays unchanged.</DialogDescription>
           </DialogHeader>
           {editingUser && <form key={editingUser.id} onSubmit={saveProfile} className="flex flex-col gap-4">
             <p className="text-sm text-muted-foreground">{editingUser.email}</p>
@@ -288,6 +330,21 @@ export default function AdminUsers() {
               <Button type="submit" disabled={savingProfile}>{savingProfile ? 'Saving…' : 'Save profile'}</Button>
             </DialogFooter>
           </form>}
+          {editingUser && <form onSubmit={setUserPassword} className="flex flex-col gap-4 border-t pt-5" aria-label="Set user password">
+            <div>
+              <h3 className="font-semibold">Set password directly</h3>
+              <p className="mt-1 text-sm text-muted-foreground">Use a temporary password and share it separately. This immediately replaces the current password and revokes existing sessions.</p>
+            </div>
+            <label className="flex flex-col gap-2 text-sm font-medium">New password<Input name="password" type="password" autoComplete="new-password" minLength={12} maxLength={256} required disabled={savingPassword || pendingId === editingUser.id || editingUser.id === data?.viewerId || !editingUser.isActive || editingUser.emailVerified !== true} onChange={() => { setPasswordFormError(''); setPasswordFormNotice(''); }} /></label>
+            <label className="flex flex-col gap-2 text-sm font-medium">Confirm new password<Input name="confirmPassword" type="password" autoComplete="new-password" minLength={12} maxLength={256} required disabled={savingPassword || pendingId === editingUser.id || editingUser.id === data?.viewerId || !editingUser.isActive || editingUser.emailVerified !== true} onChange={() => { setPasswordFormError(''); setPasswordFormNotice(''); }} /></label>
+            {passwordFormError && <p role="alert" className="text-sm text-destructive">{passwordFormError}</p>}
+            {passwordFormNotice && <p role="status" className="text-sm text-primary">{passwordFormNotice}</p>}
+            {(!editingUser.isActive || editingUser.emailVerified !== true) && <p className="text-sm text-muted-foreground">Password changes require an active, verified account.</p>}
+            {editingUser.id === data?.viewerId && <p className="text-sm text-muted-foreground">Use account recovery to change your own password.</p>}
+            <DialogFooter>
+              <Button type="submit" disabled={savingPassword || pendingId === editingUser.id || editingUser.id === data?.viewerId || !editingUser.isActive || editingUser.emailVerified !== true}>{savingPassword ? 'Setting password…' : 'Set password'}</Button>
+            </DialogFooter>
+          </form>}
         </DialogContent>
       </Dialog>
 
@@ -305,7 +362,7 @@ export default function AdminUsers() {
               <TableCell><Badge variant={user.emailVerified === true ? 'secondary' : 'outline'}>{user.emailVerified === true ? 'Verified' : user.emailVerified === false ? 'Unverified' : 'Unknown'}</Badge>{user.agentVerified !== null && <p className="mt-1 text-xs text-muted-foreground">Agent {user.agentVerified ? 'verified' : 'unverified'}</p>}</TableCell>
               <TableCell className="whitespace-nowrap text-muted-foreground">{formatDate(user.createdAt)}</TableCell>
               <TableCell><div className="flex min-w-60 flex-wrap justify-end gap-2">
-                <Button type="button" size="sm" variant="outline" disabled={busy} onClick={() => setEditingUser(user)} aria-label={`Edit profile for ${user.name}`}><Pencil data-icon="inline-start" />Edit</Button>
+                <Button type="button" size="sm" variant="outline" disabled={busy} onClick={() => { setPasswordFormError(''); setPasswordFormNotice(''); setEditingUser(user); }} aria-label={`Edit profile for ${user.name}`}><Pencil data-icon="inline-start" />Edit</Button>
                 <Select value={selectedRole} onValueChange={(value) => setRoleDrafts((current) => ({ ...current, [user.id]: value as UserRole }))} disabled={isSelf || busy}>
                   <SelectTrigger aria-label={`Role for ${user.name}`} className="w-36"><SelectValue /></SelectTrigger><SelectContent><SelectGroup>{data.roles.map((item) => <SelectItem key={item} value={item}>{ROLE_LABELS[item]}</SelectItem>)}</SelectGroup></SelectContent>
                 </Select>
