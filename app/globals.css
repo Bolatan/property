@@ -63,6 +63,21 @@
   .reveal-delay-1 { transition-delay: 0.1s; }
   .reveal-delay-2 { transition-delay: 0.2s; }
   .reveal-delay-3 { transition-delay: 0.3s; }
+  .animate-back-to-top {
+    animation: back-to-top-enter 850ms cubic-bezier(0.18, 0.89, 0.32, 1.28) both;
+  }
+}
+
+@keyframes back-to-top-enter {
+  0% { opacity: 0; transform: translateY(2rem) scale(0.88); }
+  55% { opacity: 1; transform: translateY(-0.375rem) scale(1.04); }
+  75% { transform: translateY(0.125rem) scale(0.99); }
+  100% { opacity: 1; transform: translateY(0) scale(1); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  html { scroll-behavior: auto; }
+  .animate-back-to-top { animation: none; }
 }
 
 ::selection {
