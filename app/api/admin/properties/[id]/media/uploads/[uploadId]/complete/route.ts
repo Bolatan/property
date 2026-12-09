@@ -8,6 +8,7 @@ import { getMongoDb } from '@/lib/mongo';
 import {
   getPropertyMediaBucket,
   hasValidMediaSignature,
+  toPropertyMediaChunkBuffer,
   requirePropertyAdmin,
   resolveProperty,
   writePropertyMediaAudit,
@@ -38,7 +39,7 @@ export async function POST(request: NextRequest, { params }: { params: { id: str
     const chunkCount = await chunks.countDocuments({ uploadId: upload.uploadId });
     if (chunkCount !== upload.chunkCount) return NextResponse.json({ error: 'Upload is incomplete. Send all file chunks before finishing.' }, { status: 409 });
     const firstChunk = await chunks.findOne({ uploadId: upload.uploadId, index: 0 });
-    if (!firstChunk || !hasValidMediaSignature(upload.contentType, Buffer.from(firstChunk.data))) {
+    if (!firstChunk || !hasValidMediaSignature(upload.contentType, toPropertyMediaChunkBuffer(firstChunk.data))) {
       return NextResponse.json({ error: 'The file contents do not match a supported image or video format.' }, { status: 415 });
     }
 
@@ -74,7 +75,7 @@ export async function POST(request: NextRequest, { params }: { params: { id: str
         let totalBytes = 0;
         for await (const chunk of dbChunks.find({ uploadId: upload.uploadId }).sort({ index: 1 })) {
           if (chunk.index !== expectedIndex) throw new Error('Upload chunks are missing or out of order.');
-          const bytes = Buffer.from(chunk.data);
+          const bytes = toPropertyMediaChunkBuffer(chunk.data);
           const expectedBytes = Math.min(2 * 1024 * 1024, upload.size - expectedIndex * 2 * 1024 * 1024);
           if (bytes.length !== expectedBytes) throw new Error('Upload chunk size is invalid.');
           expectedIndex += 1;
