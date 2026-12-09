@@ -3,7 +3,7 @@
 import { useState, type FormEvent } from 'react';
 import Link from 'next/link';
 import useSWR from 'swr';
-import { ArrowLeft, ChevronLeft, ChevronRight, Plus, Search } from 'lucide-react';
+import { ArrowLeft, ChevronLeft, ChevronRight, KeyRound, Plus, Search } from 'lucide-react';
 import SiteHeader from '@/components/site-header';
 import SiteFooter from '@/components/site-footer';
 import { Badge } from '@/components/ui/badge';
@@ -170,6 +170,27 @@ export default function AdminUsers() {
     void updateUser(user.id, { isActive: nextIsActive }, nextIsActive ? `${user.name} was reactivated.` : `${user.name} was deactivated.`);
   }
 
+  async function resetPassword(user: ManagedUser) {
+    if (user.id === data?.viewerId || !user.isActive || user.emailVerified !== true) return;
+    if (!window.confirm(`Send a secure password reset link to ${user.email}?`)) return;
+
+    setPendingId(user.id);
+    setActionError('');
+    setNotice('');
+    try {
+      const response = await fetch(`/api/admin/users/${encodeURIComponent(user.id)}/password-reset`, {
+        method: 'POST',
+      });
+      const result = await response.json();
+      if (!response.ok) throw new Error(result.error || 'Unable to send a password reset link.');
+      setNotice(result.message || `A password reset link was sent to ${user.email}.`);
+    } catch (cause) {
+      setActionError(cause instanceof Error ? cause.message : 'Unable to send a password reset link.');
+    } finally {
+      setPendingId('');
+    }
+  }
+
   const visibleStart = data?.total ? offset + 1 : 0;
   const visibleEnd = Math.min(offset + (data?.users.length || 0), data?.total || 0);
 
@@ -216,6 +237,7 @@ export default function AdminUsers() {
                   <SelectTrigger aria-label={`Role for ${user.name}`} className="w-36"><SelectValue /></SelectTrigger><SelectContent><SelectGroup>{data.roles.map((item) => <SelectItem key={item} value={item}>{ROLE_LABELS[item]}</SelectItem>)}</SelectGroup></SelectContent>
                 </Select>
                 {selectedRole !== user.role && <Button size="sm" variant="outline" disabled={busy || isSelf} onClick={() => saveRole(user, selectedRole)}>{busy ? 'Saving…' : 'Save role'}</Button>}
+                <Button type="button" size="sm" variant="outline" disabled={busy || isSelf || !user.isActive || user.emailVerified !== true} title={!user.isActive || user.emailVerified !== true ? 'Password reset links require an active, verified account.' : undefined} aria-label={`Send password reset link to ${user.email}`} onClick={() => void resetPassword(user)}><KeyRound data-icon="inline-start" />{busy ? 'Sending…' : 'Reset password'}</Button>
                 <Button size="sm" variant={user.isActive ? 'outline' : 'default'} disabled={busy || isSelf} onClick={() => toggleAccount(user)}>{busy ? 'Saving…' : user.isActive ? 'Deactivate' : 'Reactivate'}</Button>
               </div></TableCell>
             </TableRow>;

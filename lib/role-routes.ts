@@ -176,13 +176,33 @@ router.post('/api/auth/password-reset/request', async (req, res) => {
 
 router.post('/api/auth/password-reset/confirm', async (req, res) => {
   const { token, password } = req.body ?? {};
-  if (typeof token !== 'string' || token.length < 20 || typeof password !== 'string' || password.length < 12) { res.status(400).json({ error: 'Use a valid reset link and a password with at least 12 characters.' }); return; }
+  if (typeof token !== 'string' || token.length < 20 || typeof password !== 'string' || password.length < 12 || password.length > 256) { res.status(400).json({ error: 'Use a valid reset link and a password between 12 and 256 characters.' }); return; }
   try {
     const users = await Users();
-    const user = await users.findOne({ passwordResetTokenHash: hashToken(token) }) as UserDoc | null;
-    if (!user || !user.passwordResetExpiresAt || Date.parse(user.passwordResetExpiresAt) < Date.now() || user.emailVerified !== true || user.isActive === false) { res.status(400).json({ error: 'Reset link is invalid or expired. Request another link.' }); return; }
+    const tokenHash = hashToken(token);
+    const user = await users.findOne({ passwordResetTokenHash: tokenHash }) as UserDoc | null;
+    const expiresAt = user?.passwordResetExpiresAt ? Date.parse(user.passwordResetExpiresAt) : Number.NaN;
+    if (!user || !Number.isFinite(expiresAt) || expiresAt <= Date.now() || user.emailVerified !== true || user.isActive === false) { res.status(400).json({ error: 'Reset link is invalid or expired. Request another link.' }); return; }
     const salt = randomBytes(16).toString('hex');
-    await users.updateOne({ id: user.id }, { $set: { passwordSalt: salt, passwordHash: scryptSync(password, salt, 64).toString('hex'), passwordResetTokenHash: null, passwordResetExpiresAt: null, tokenVersion: (user.tokenVersion ?? 0) + 1 } });
+    const updated = await users.updateOne(
+      {
+        id: user.id,
+        passwordResetTokenHash: tokenHash,
+        passwordResetExpiresAt: { $eq: user.passwordResetExpiresAt, $gt: new Date().toISOString() },
+        emailVerified: true,
+        isActive: { $ne: false },
+      },
+      {
+        $set: {
+          passwordSalt: salt,
+          passwordHash: scryptSync(password, salt, 64).toString('hex'),
+          passwordResetTokenHash: null,
+          passwordResetExpiresAt: null,
+        },
+        $inc: { tokenVersion: 1 },
+      },
+    );
+    if (!updated.matchedCount) { res.status(400).json({ error: 'Reset link is invalid or expired. Request another link.' }); return; }
     clearSessionCookie(res);
     res.json({ ok: true, message: 'Password updated. Sign in with your new password.' });
   } catch (error) { console.error('Password reset failed', error); res.status(500).json({ error: 'Unable to reset password right now.' }); }
