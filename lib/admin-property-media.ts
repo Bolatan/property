@@ -58,6 +58,18 @@ export function sanitizePropertyMediaName(value: unknown) {
   return value.replace(/\\/g, '/').split('/').pop()?.replace(/[\u0000-\u001f\u007f]/g, '').trim().slice(0, 180) || '';
 }
 
+export function toPropertyMediaChunkBuffer(value: unknown) {
+  if (Buffer.isBuffer(value)) return value;
+  if (value instanceof Uint8Array) return Buffer.from(value);
+  if (value && typeof value === 'object' && 'buffer' in value && 'position' in value) {
+    const binary = value as { buffer: Uint8Array; position: number };
+    if (binary.buffer instanceof Uint8Array && Number.isInteger(binary.position) && binary.position >= 0 && binary.position <= binary.buffer.length) {
+      return Buffer.from(binary.buffer.subarray(0, binary.position));
+    }
+  }
+  throw new Error('Stored media upload chunk has an invalid binary representation.');
+}
+
 export function hasValidMediaSignature(contentType: string, bytes: Buffer) {
   const ascii = (start: number, end: number) => bytes.toString('ascii', start, end);
   if (contentType === 'image/jpeg') return bytes.length >= 3 && bytes[0] === 0xff && bytes[1] === 0xd8 && bytes[2] === 0xff;
