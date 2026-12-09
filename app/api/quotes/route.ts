@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { Quotes } from '@/lib/models';
 import { getAuthenticatedUser } from '@/lib/next-auth';
-import type { CurrencyCode, Quote, QuoteLineItem } from '@/lib/pipeline-types';
+import type { CurrencyCode, Quote, QuoteLineItem } from '@/lib/sales-types';
 
 export const dynamic = 'force-dynamic';
 
