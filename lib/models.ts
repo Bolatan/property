@@ -1,9 +1,32 @@
 import type { Collection, ObjectId } from 'mongodb';
 import { getMongoDb } from './mongo';
-import type { Inquiry, Inspection, Property, UserProfile } from './property-types';
+import type { Inquiry, Inspection, Property, PropertyMedia, UserProfile } from './property-types';
 import type { Product, Quote } from './sales-types';
 
 export type PropertyDoc = Omit<Property, '_id'>;
+export type PropertyMediaUploadDoc = {
+  uploadId: string;
+  fileId: string;
+  propertyId: string;
+  actorId: string;
+  fileName: string;
+  contentType: string;
+  mediaType: PropertyMedia['type'];
+  size: number;
+  chunkCount: number;
+  status: 'uploading' | 'finalizing' | 'completed';
+  media?: PropertyMedia;
+  createdAt: string;
+  updatedAt: Date;
+  expiresAt: Date;
+};
+export type PropertyMediaUploadChunkDoc = {
+  _id: string;
+  uploadId: string;
+  index: number;
+  data: Buffer;
+  expiresAt: Date;
+};
 export type InquiryDoc = Inquiry;
 export type InspectionDoc = Inspection;
 export type AuditEvent = { actorId: string; action: string; targetType: string; targetId: string; details?: Record<string, unknown>; createdAt: string };
@@ -39,6 +62,8 @@ export type ProductDoc = Omit<Product, '_id'> & { _id?: string };
 export type QuoteDoc = Omit<Quote, '_id'> & { _id?: string };
 
 export const Properties = async (): Promise<Collection<PropertyDoc>> => (await getMongoDb()).collection<PropertyDoc>('properties');
+export const PropertyMediaUploads = async (): Promise<Collection<PropertyMediaUploadDoc>> => (await getMongoDb()).collection<PropertyMediaUploadDoc>('property_media_uploads');
+export const PropertyMediaUploadChunks = async (): Promise<Collection<PropertyMediaUploadChunkDoc>> => (await getMongoDb()).collection<PropertyMediaUploadChunkDoc>('property_media_upload_chunks');
 export const Inquiries = async (): Promise<Collection<InquiryDoc>> => (await getMongoDb()).collection<InquiryDoc>('inquiries');
 export const Inspections = async (): Promise<Collection<InspectionDoc>> => (await getMongoDb()).collection<InspectionDoc>('inspections');
 export const Users = async (): Promise<Collection<UserDoc>> => (await getMongoDb()).collection<UserDoc>('users');

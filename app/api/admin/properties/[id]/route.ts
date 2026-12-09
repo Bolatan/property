@@ -3,6 +3,7 @@ import { NextRequest, NextResponse } from 'next/server';
 import { AuditEvents, Properties } from '@/lib/models';
 import { getAuthenticatedUser } from '@/lib/next-auth';
 import { validateAdminProperty } from '@/lib/admin-properties';
+import { deletePropertyMediaAssets } from '@/lib/admin-property-media';
 
 export const dynamic = 'force-dynamic';
 
@@ -57,6 +58,11 @@ export async function DELETE(request: NextRequest, { params }: { params: { id: s
     const deleted = await properties.deleteOne(filter);
     if (!deleted.deletedCount) return NextResponse.json({ error: 'Property not found.' }, { status: 404 });
     const targetId = property.listingId || params.id;
+    try {
+      await deletePropertyMediaAssets(targetId, property.media || []);
+    } catch (mediaCleanupError) {
+      console.error('Deleted property media cleanup failed', mediaCleanupError);
+    }
     await writeAudit(result.auth!.user.id, 'property.deleted', targetId, { title: property.title });
     return NextResponse.json({ ok: true });
   } catch (error) {

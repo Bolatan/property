@@ -2,6 +2,7 @@ import { randomUUID } from 'crypto';
 import { NextRequest, NextResponse } from 'next/server';
 import { AuditEvents, Inquiries, Inspections, Properties, SiteContent, Users } from '@/lib/models';
 import { getAuthenticatedUser } from '@/lib/next-auth';
+import { isAdminUserRole, updateManagedUser } from '@/lib/admin-users';
 
 export const dynamic = 'force-dynamic';
 async function admin(request: NextRequest) {
@@ -17,8 +18,8 @@ export async function GET(request: NextRequest) {
   const result = await admin(request); if (result.response) return result.response;
   try {
     const [users, properties, inquiries, inspections, events] = await Promise.all([Users(), Properties(), Inquiries(), Inspections(), AuditEvents()]);
-    const [userDocs, listingDocs, inquiryDocs, inspectionDocs, auditDocs] = await Promise.all([users.find({}).toArray(), properties.find({}).toArray(), inquiries.find({}).toArray(), inspections.find({}).toArray(), events.find({}).sort({ createdAt: -1 }).limit(50).toArray()]);
-    return NextResponse.json({ metrics: { users: userDocs.length, activeListings: listingDocs.filter((item) => item.status !== 'sold' && (!item.listingStatus || item.listingStatus === 'available')).length, totalListings: listingDocs.length, pendingListings: listingDocs.filter((item) => item.listingStatus === 'pending' || item.verificationStatus === 'pending').length, inquiries: inquiryDocs.length, inspections: inspectionDocs.length }, users: userDocs.map(({ passwordHash: _hash, passwordSalt: _salt, ...user }) => user), listings: listingDocs, audit: auditDocs });
+    const [userDocs, listingDocs, inquiryDocs, inspectionDocs, auditDocs] = await Promise.all([users.find({}, { projection: { id: 1, name: 1, email: 1, role: 1, verified: 1 } }).toArray(), properties.find({}).toArray(), inquiries.find({}).toArray(), inspections.find({}).toArray(), events.find({}).sort({ createdAt: -1 }).limit(50).toArray()]);
+    return NextResponse.json({ metrics: { users: userDocs.length, activeListings: listingDocs.filter((item) => item.status !== 'sold' && (!item.listingStatus || item.listingStatus === 'available')).length, totalListings: listingDocs.length, pendingListings: listingDocs.filter((item) => item.listingStatus === 'pending' || item.verificationStatus === 'pending').length, inquiries: inquiryDocs.length, inspections: inspectionDocs.length }, users: userDocs.map(({ id, name, email, role, verified }) => ({ id, name, email, role, verified })), listings: listingDocs, audit: auditDocs });
   } catch (error) { console.error('Admin dashboard load failed', error); return NextResponse.json({ error: 'Unable to load administration data.' }, { status: 500 }); }
 }
 export async function PATCH(request: NextRequest) {
@@ -34,12 +35,9 @@ export async function PATCH(request: NextRequest) {
       if (!update.matchedCount) return NextResponse.json({ error: 'Listing not found.' }, { status: 404 });
       await audit(result.auth!.user.id, 'listing.status.changed', 'property', targetId, { status });
     } else if (action === 'user-role') {
-      const role = body.role;
-      if (!['buyer', 'tenant', 'owner', 'agent', 'developer', 'business', 'admin'].includes(role)) return NextResponse.json({ error: 'Unsupported user role.' }, { status: 400 });
-      if (targetId === result.auth!.user.id) return NextResponse.json({ error: 'You cannot change your own administrator role.' }, { status: 400 });
-      const update = await (await Users()).updateOne({ id: targetId }, { $set: { role, tokenVersion: (body.tokenVersion || 0) + 1 } });
-      if (!update.matchedCount) return NextResponse.json({ error: 'User not found.' }, { status: 404 });
-      await audit(result.auth!.user.id, 'user.role.changed', 'user', targetId, { role });
+      if (!isAdminUserRole(body.role)) return NextResponse.json({ error: 'Unsupported user role.' }, { status: 400 });
+      const updated = await updateManagedUser(result.auth!.user.id, targetId, { role: body.role });
+      if (!updated.ok) return NextResponse.json({ error: updated.error }, { status: updated.status });
     } else if (action === 'agent-verify') {
       const verified = body.verified === true;
       const update = await (await Users()).updateOne({ id: targetId, role: 'agent' }, { $set: { verified } });

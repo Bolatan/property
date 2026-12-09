@@ -6,6 +6,7 @@ import useSWR from 'swr';
 import { ArrowLeft, Check, Pencil, Plus, Search, Trash2 } from 'lucide-react';
 import SiteHeader from '@/components/site-header';
 import SiteFooter from '@/components/site-footer';
+import AdminPropertyMedia from '@/components/admin-property-media';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import type { Property } from '@/lib/property-types';
@@ -125,6 +126,12 @@ export default function AdminProperties() {
     setMode('new');
   }
 
+  async function refreshSelectedProperty(propertyId: string) {
+    const refreshed = await mutate();
+    const selected = refreshed?.find((property) => (property.listingId || property._id) === propertyId);
+    if (selected) setMode(selected);
+  }
+
   return <div className="min-h-screen bg-muted/30"><SiteHeader /><main className="mx-auto max-w-7xl px-4 pb-20 pt-28 sm:px-6 lg:px-8">
     <Link href="/admin" className="inline-flex items-center gap-2 text-sm font-medium text-muted-foreground hover:text-foreground"><ArrowLeft aria-hidden="true" size={16} /> Back to administration</Link>
     <div className="mt-6 flex flex-col gap-5 sm:flex-row sm:items-end sm:justify-between"><div><p className="text-sm font-semibold uppercase tracking-widest text-accent">Administration / Inventory</p><h1 className="mt-2 font-display text-4xl font-semibold">Property inventory</h1><p className="mt-2 max-w-2xl text-muted-foreground">Create and maintain the listings shown across the platform.</p></div><Button onClick={startCreating}><Plus data-icon="inline-start" /> Add property</Button></div>
@@ -151,9 +158,11 @@ export default function AdminProperties() {
         <Field label="Primary image URL or site path" id="image"><Input id="image" name="image" required maxLength={1000} defaultValue={mode === 'new' ? '' : mode.image} placeholder="https://… or /images/property.jpg" /></Field>
         <Field label="Gallery image URLs (one per line, optional)" id="images"><textarea id="images" name="images" rows={3} maxLength={12000} defaultValue={mode === 'new' ? '' : (mode.images || []).join('\n')} className="rounded-md border border-input bg-background px-3 py-2 text-sm leading-relaxed" /></Field>
         <Field label="Description" id="description"><textarea id="description" name="description" required maxLength={4000} rows={5} defaultValue={mode === 'new' ? '' : mode.description} className="rounded-md border border-input bg-background px-3 py-2 text-sm leading-relaxed" /></Field>
+        {mode === 'new' && <p className="text-sm leading-relaxed text-muted-foreground">Save this listing first. Photo and video uploads are available when you edit it.</p>}
         <label className="flex w-fit items-center gap-3 text-sm font-medium"><input type="checkbox" name="featured" defaultChecked={mode !== 'new' && mode.featured} className="size-4 accent-primary" /> Feature this property</label>
         <div className="flex flex-wrap gap-3"><Button type="submit" disabled={busy}><Check data-icon="inline-start" />{busy ? 'Saving…' : mode === 'new' ? 'Create property' : 'Save changes'}</Button><Button type="button" variant="outline" disabled={busy} onClick={() => setMode(null)}>Cancel</Button></div>
       </form>
+      {mode !== 'new' && <AdminPropertyMedia key={mode._id} propertyId={mode.listingId || mode._id} initialMedia={mode.media || []} initialCoverUrl={mode.image} onUpdated={() => refreshSelectedProperty(mode.listingId || mode._id)} />}
     </section>}
 
     <section className="mt-8" aria-labelledby="inventory-heading"><div className="flex flex-col gap-4 border-b pb-5 md:flex-row md:items-end md:justify-between"><div><h2 id="inventory-heading" className="font-display text-2xl font-semibold">Listings <span className="font-sans text-base font-normal text-muted-foreground">{visibleProperties.length}</span></h2><p className="mt-1 text-sm text-muted-foreground">Search by title, location, state, or listing ID.</p></div><div className="flex flex-col gap-3 sm:flex-row"><label className="relative"><span className="sr-only">Search properties</span><Search aria-hidden="true" size={16} className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-muted-foreground" /><Input value={query} onChange={(event) => setQuery(event.target.value)} placeholder="Search inventory" className="pl-9 sm:w-64" /></label><label><span className="sr-only">Filter by listing status</span><select value={status} onChange={(event) => setStatus(event.target.value)} className="h-10 w-full rounded-md border border-input bg-background px-3 text-sm sm:w-48"><option value="all">All statuses</option><option value="available">Available</option><option value="pending">Pending</option><option value="draft">Draft</option><option value="sold">Sold</option><option value="rented">Rented</option><option value="withdrawn">Withdrawn</option><option value="suspended">Suspended</option></select></label></div></div>
