@@ -1,7 +1,9 @@
+import { createHash, randomBytes, randomUUID, scryptSync } from 'crypto';
 import { NextRequest, NextResponse } from 'next/server';
 import { ADMIN_USER_ROLES, isAdminUserRole, updateManagedUser } from '@/lib/admin-users';
-import { Users } from '@/lib/models';
+import { AuditEvents, Users } from '@/lib/models';
 import type { UserDoc } from '@/lib/models';
+import { emailConfigured, sendMail } from '@/lib/mailer';
 import { getAuthenticatedUser } from '@/lib/next-auth';
 
 export const dynamic = 'force-dynamic';
@@ -98,6 +100,100 @@ export async function GET(request: NextRequest) {
   } catch (error) {
     console.error('Admin user directory load failed', error);
     return NextResponse.json({ error: 'Unable to load users.' }, { status: 500 });
+  }
+}
+
+export async function POST(request: NextRequest) {
+  if (request.headers.get('origin') !== request.nextUrl.origin) {
+    return NextResponse.json({ error: 'Request origin is invalid.' }, { status: 403 });
+  }
+
+  const result = await requireAdmin(request);
+  if (result.response) return result.response;
+
+  try {
+    const body: unknown = await request.json();
+    if (!body || typeof body !== 'object' || Array.isArray(body)) {
+      return NextResponse.json({ error: 'User details are invalid.' }, { status: 400 });
+    }
+
+    const record = body as Record<string, unknown>;
+    const allowedKeys = new Set(['name', 'email', 'role', 'phone', 'organization']);
+    if (Object.keys(record).some((key) => !allowedKeys.has(key))) {
+      return NextResponse.json({ error: 'User details are invalid.' }, { status: 400 });
+    }
+
+    const name = typeof record.name === 'string' ? record.name.trim() : '';
+    const email = typeof record.email === 'string' ? record.email.trim().toLowerCase() : '';
+    const phone = typeof record.phone === 'string' ? record.phone.trim() : '';
+    const organization = typeof record.organization === 'string' ? record.organization.trim() : '';
+    if (name.length < 2 || name.length > 120 || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email) || email.length > 254) {
+      return NextResponse.json({ error: 'Enter a name and a valid email address.' }, { status: 400 });
+    }
+    if (phone.length > 40 || organization.length > 160 || (phone && phone.length < 7)) {
+      return NextResponse.json({ error: 'Phone or organization details are invalid.' }, { status: 400 });
+    }
+    if (!isAdminUserRole(record.role)) {
+      return NextResponse.json({ error: 'Role is invalid.' }, { status: 400 });
+    }
+    if (!emailConfigured() || !process.env.APP_URL) {
+      return NextResponse.json({ error: 'Account setup email is not configured. Contact your system administrator.' }, { status: 503 });
+    }
+
+    const users = await Users();
+    if (await users.findOne({ email }, { projection: { id: 1 } })) {
+      return NextResponse.json({ error: 'An account with this email already exists.' }, { status: 409 });
+    }
+
+    const id = randomUUID();
+    const resetToken = randomBytes(32).toString('base64url');
+    const salt = randomBytes(16).toString('hex');
+    const temporaryPassword = randomBytes(48).toString('base64url');
+    const user: UserDoc = {
+      id,
+      name,
+      email,
+      role: record.role,
+      createdAt: new Date().toISOString(),
+      passwordSalt: salt,
+      passwordHash: scryptSync(temporaryPassword, salt, 64).toString('hex'),
+      phone: phone || undefined,
+      organization: organization || undefined,
+      verified: false,
+      emailVerified: true,
+      isActive: true,
+      tokenVersion: 0,
+      passwordResetTokenHash: createHash('sha256').update(resetToken).digest('hex'),
+      passwordResetExpiresAt: new Date(Date.now() + 30 * 60 * 1000).toISOString(),
+    };
+
+    await users.insertOne(user);
+    const setupUrl = `${process.env.APP_URL.replace(/\/$/, '')}/account?reset=${encodeURIComponent(resetToken)}`;
+    try {
+      await sendMail({
+        to: email,
+        subject: 'Set up your OiK account',
+        text: `An administrator created an OiK account for you. Use this secure link within 30 minutes to choose your password: ${setupUrl}`,
+      });
+    } catch (error) {
+      await users.deleteOne({ id });
+      console.error('Admin-created account email delivery failed', error);
+      return NextResponse.json({ error: 'The setup email could not be sent. No account was created.' }, { status: 503 });
+    }
+
+    await (await AuditEvents()).insertOne({
+      actorId: result.auth!.user.id,
+      action: 'user.created',
+      targetType: 'user',
+      targetId: id,
+      details: { email, role: user.role },
+      createdAt: new Date().toISOString(),
+    });
+
+    return NextResponse.json({ ok: true, message: `An account setup link was sent to ${email}.` }, { status: 201 });
+  } catch (error) {
+    console.error('Admin user creation failed', error);
+    return NextResponse.json({ error: 'Unable to create this account.' }, { status: 500 });
   }
 }
 

@@ -1,9 +1,9 @@
 'use client';
 
-import { useState } from 'react';
+import { useState, type FormEvent } from 'react';
 import Link from 'next/link';
 import useSWR from 'swr';
-import { ArrowLeft, ChevronLeft, ChevronRight, Search } from 'lucide-react';
+import { ArrowLeft, ChevronLeft, ChevronRight, Plus, Search } from 'lucide-react';
 import SiteHeader from '@/components/site-header';
 import SiteFooter from '@/components/site-footer';
 import { Badge } from '@/components/ui/badge';
@@ -84,6 +84,9 @@ export default function AdminUsers() {
   const [pendingId, setPendingId] = useState('');
   const [notice, setNotice] = useState('');
   const [actionError, setActionError] = useState('');
+  const [createOpen, setCreateOpen] = useState(false);
+  const [creating, setCreating] = useState(false);
+  const [createRole, setCreateRole] = useState<UserRole>('buyer');
 
   const params = new URLSearchParams({ search, role, status, offset: String(offset) });
   const { data, error, isLoading, mutate } = useSWR<UserDirectory>(`/api/admin/users?${params}`, fetchDirectory);
@@ -111,6 +114,43 @@ export default function AdminUsers() {
       setActionError(cause instanceof Error ? cause.message : 'Unable to update this account.');
     } finally {
       setPendingId('');
+    }
+  }
+
+  async function createUser(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    const form = event.currentTarget;
+    const formData = new FormData(form);
+    const name = String(formData.get('name') || '').trim();
+    if (createRole === 'admin' && !window.confirm(`Create ${name || 'this user'} with administrator access? This grants full platform access.`)) return;
+
+    setCreating(true);
+    setActionError('');
+    setNotice('');
+    try {
+      const response = await fetch('/api/admin/users', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          name,
+          email: formData.get('email'),
+          role: createRole,
+          phone: formData.get('phone'),
+          organization: formData.get('organization'),
+        }),
+      });
+      const result = await response.json();
+      if (!response.ok) throw new Error(result.error || 'Unable to create this account.');
+      setNotice(result.message || 'Account created and setup email sent.');
+      form.reset();
+      setCreateRole('buyer');
+      setCreateOpen(false);
+      setOffset(0);
+      await mutate();
+    } catch (cause) {
+      setActionError(cause instanceof Error ? cause.message : 'Unable to create this account.');
+    } finally {
+      setCreating(false);
     }
   }
 
@@ -148,13 +188,15 @@ export default function AdminUsers() {
 
     <section className="mt-8" aria-labelledby="user-directory-heading">
       <div className="flex flex-col gap-4 border-b pb-5 lg:flex-row lg:items-end lg:justify-between">
-        <div><h2 id="user-directory-heading" className="font-display text-2xl font-semibold">Account directory</h2><p className="mt-1 text-sm text-muted-foreground">Search by name, email, or organization. Access changes revoke existing sessions.</p></div>
+        <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between"><div><h2 id="user-directory-heading" className="font-display text-2xl font-semibold">Account directory</h2><p className="mt-1 text-sm text-muted-foreground">Search by name, email, or organization. Access changes revoke existing sessions.</p></div><Button type="button" onClick={() => setCreateOpen((open) => !open)} aria-expanded={createOpen}><Plus data-icon="inline-start" />{createOpen ? 'Cancel' : 'Add user'}</Button></div>
         <div className="flex flex-col gap-3 sm:flex-row sm:flex-wrap">
           <label className="relative"><span className="sr-only">Search users</span><Search aria-hidden="true" size={16} className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-muted-foreground" /><Input value={search} onChange={(event) => { setSearch(event.target.value); setOffset(0); }} placeholder="Search accounts" className="pl-9 sm:w-64" maxLength={120} /></label>
           <label className="sr-only" htmlFor="user-role-filter">Filter by role</label><Select value={role} onValueChange={(value) => { setRole(value); setOffset(0); }}><SelectTrigger id="user-role-filter" aria-label="Filter by role" className="sm:w-48"><SelectValue placeholder="All roles" /></SelectTrigger><SelectContent><SelectGroup><SelectItem value="all">All roles</SelectItem>{data?.roles.map((item) => <SelectItem key={item} value={item}>{ROLE_LABELS[item]}</SelectItem>)}</SelectGroup></SelectContent></Select>
           <label className="sr-only" htmlFor="user-status-filter">Filter by account status</label><Select value={status} onValueChange={(value) => { setStatus(value); setOffset(0); }}><SelectTrigger id="user-status-filter" aria-label="Filter by account status" className="sm:w-48"><SelectValue placeholder="All statuses" /></SelectTrigger><SelectContent><SelectGroup><SelectItem value="all">All statuses</SelectItem><SelectItem value="active">Active</SelectItem><SelectItem value="disabled">Disabled</SelectItem></SelectGroup></SelectContent></Select>
         </div>
       </div>
+
+      {createOpen && <form onSubmit={createUser} className="mt-5 rounded-xl border bg-card p-5" aria-label="Add user form"><div><h3 className="font-semibold">Create an account</h3><p className="mt-1 text-sm text-muted-foreground">The user will receive a secure link to set their password.</p></div><div className="mt-4 grid gap-4 sm:grid-cols-2 lg:grid-cols-3"><label className="flex flex-col gap-2 text-sm font-medium">Full name<Input name="name" autoComplete="name" minLength={2} maxLength={120} required /></label><label className="flex flex-col gap-2 text-sm font-medium">Email address<Input name="email" type="email" autoComplete="email" maxLength={254} required /></label><label className="flex flex-col gap-2 text-sm font-medium">Phone number<Input name="phone" type="tel" autoComplete="tel" minLength={7} maxLength={40} /></label><label className="flex flex-col gap-2 text-sm font-medium">Organization <span className="font-normal text-muted-foreground">Optional</span><Input name="organization" autoComplete="organization" maxLength={160} /></label><label className="flex flex-col gap-2 text-sm font-medium">Account role<Select value={createRole} onValueChange={(value) => setCreateRole(value as UserRole)}><SelectTrigger aria-label="New account role"><SelectValue /></SelectTrigger><SelectContent><SelectGroup>{(data?.roles || []).map((item) => <SelectItem key={item} value={item}>{ROLE_LABELS[item]}</SelectItem>)}</SelectGroup></SelectContent></Select></label></div><div className="mt-5 flex justify-end"><Button type="submit" disabled={creating}>{creating ? 'Creating account…' : 'Create user'}</Button></div></form>}
 
       {isLoading && !data ? <p className="py-12 text-center text-sm text-muted-foreground">Loading user accounts…</p> : !data ? null : data.users.length === 0 ? <div className="py-16 text-center"><p className="font-medium">No accounts found</p><p className="mt-1 text-sm text-muted-foreground">Try a different search or filter.</p></div> : <div className="mt-4 rounded-xl border bg-card">
         <Table>
