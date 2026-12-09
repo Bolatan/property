@@ -1,0 +1,72 @@
+import { randomUUID } from 'crypto';
+import type { PropertyDoc } from './models';
+
+const propertyTypes = ['land', 'house', 'apartment', 'commercial'] as const;
+const transactionTypes = ['for-sale', 'rent', 'lease'] as const;
+const listingStatuses = ['draft', 'pending', 'available', 'sold', 'rented', 'withdrawn', 'suspended'] as const;
+
+function isPlainObject(value: unknown): value is Record<string, unknown> {
+  return typeof value === 'object' && value !== null && !Array.isArray(value);
+}
+
+function safeMediaPath(value: unknown): value is string {
+  if (typeof value !== 'string' || !value.trim() || value.length > 1000) return false;
+  const input = value.trim();
+  if (input.startsWith('/') && !input.startsWith('//')) return true;
+  try {
+    return new URL(input).protocol === 'https:';
+  } catch {
+    return false;
+  }
+}
+
+export function validateAdminProperty(value: unknown): { property?: PropertyDoc; error?: string } {
+  if (!isPlainObject(value)) return { error: 'Property details are required.' };
+  const requiredText = ['title', 'location', 'state', 'description'];
+  if (requiredText.some((key) => typeof value[key] !== 'string' || !String(value[key]).trim())) {
+    return { error: 'Title, location, state, and description are required.' };
+  }
+  if (String(value.title).length > 160 || String(value.location).length > 160 || String(value.state).length > 80 || String(value.description).length > 4000) {
+    return { error: 'One or more text fields exceed the allowed length.' };
+  }
+  if (!propertyTypes.includes(value.type as (typeof propertyTypes)[number])) return { error: 'Choose a valid property type.' };
+  if (!transactionTypes.includes(value.status as (typeof transactionTypes)[number])) return { error: 'Choose a valid transaction type.' };
+  if (!listingStatuses.includes(value.listingStatus as (typeof listingStatuses)[number])) return { error: 'Choose a valid listing status.' };
+  if (typeof value.price !== 'number' || !Number.isFinite(value.price) || value.price <= 0 || value.price > 1_000_000_000_000) return { error: 'Enter a valid price.' };
+  if (typeof value.areaSqm !== 'number' || !Number.isFinite(value.areaSqm) || value.areaSqm <= 0 || value.areaSqm > 10_000_000) return { error: 'Enter a valid property area.' };
+  for (const key of ['bedrooms', 'bathrooms', 'parkingSpaces']) {
+    const number = value[key] === undefined ? 0 : value[key];
+    if (typeof number !== 'number' || !Number.isInteger(number) || number < 0 || number > 1000) return { error: `Enter a valid ${key}.` };
+  }
+  if (!safeMediaPath(value.image)) return { error: 'Use an HTTPS image URL or a site-relative image path.' };
+  const images = value.images === undefined ? [] : value.images;
+  if (!Array.isArray(images) || images.length > 12 || images.some((image) => !safeMediaPath(image))) return { error: 'Gallery images must be HTTPS URLs or site-relative image paths (up to 12).' };
+  if (typeof value.featured !== 'boolean') return { error: 'Choose whether this listing is featured.' };
+  if (value.priceLabel !== undefined && (typeof value.priceLabel !== 'string' || value.priceLabel.length > 40)) return { error: 'Price label must be 40 characters or fewer.' };
+  if (value.virtualTourUrl !== undefined && (typeof value.virtualTourUrl !== 'string' || value.virtualTourUrl.length > 1000 || (value.virtualTourUrl && !safeMediaPath(value.virtualTourUrl)))) return { error: 'Use an HTTPS URL or site-relative path for the virtual tour.' };
+
+  return {
+    property: {
+      listingId: typeof value.listingId === 'string' && value.listingId.length <= 100 ? value.listingId : randomUUID(),
+      title: String(value.title).trim(),
+      location: String(value.location).trim(),
+      state: String(value.state).trim(),
+      type: value.type as PropertyDoc['type'],
+      status: value.status as PropertyDoc['status'],
+      listingStatus: value.listingStatus as PropertyDoc['listingStatus'],
+      price: value.price,
+      priceLabel: typeof value.priceLabel === 'string' ? value.priceLabel.trim() : undefined,
+      bedrooms: value.bedrooms === undefined ? 0 : value.bedrooms as number,
+      bathrooms: value.bathrooms === undefined ? 0 : value.bathrooms as number,
+      parkingSpaces: value.parkingSpaces === undefined ? 0 : value.parkingSpaces as number,
+      areaSqm: value.areaSqm,
+      image: value.image.trim(),
+      images: images as string[],
+      virtualTourUrl: typeof value.virtualTourUrl === 'string' ? value.virtualTourUrl.trim() : undefined,
+      description: String(value.description).trim(),
+      featured: value.featured,
+      verified: true,
+      verificationStatus: 'verified',
+    },
+  };
+}

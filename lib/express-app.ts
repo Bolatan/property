@@ -34,7 +34,7 @@ const seedProperties: PropertyDoc[] = [
 ];
 
 let seedPromise: Promise<void> | undefined;
-async function ensureSeeded() {
+export async function ensureSeededProperties() {
   if (!seedPromise) seedPromise = (async () => {
     const properties = await Properties();
     if ((await properties.countDocuments()) === 0) await properties.insertMany(seedProperties);
@@ -45,7 +45,7 @@ async function ensureSeeded() {
 app.get('/api/health', (_req: Request, res: Response) => res.json({ ok: true, service: 'oik-api' }));
 app.get('/api/properties', async (_req: Request, res: Response) => {
   try {
-    await ensureSeeded();
+    await ensureSeededProperties();
     const docs = await (await Properties()).find().sort({ featured: -1 }).toArray();
     res.json({ properties: docs.map((doc) => ({ ...doc, _id: doc._id.toHexString() })) });
   } catch (err) { console.error('GET /api/properties failed', err); res.status(500).json({ error: 'Unable to load properties right now.' }); }
