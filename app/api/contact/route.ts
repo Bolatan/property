@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { Inquiries } from '@/lib/models';
 import { emailConfigured, escapeHtml, sendMail } from '@/lib/mailer';
+import { forwardLeadToCrm } from '@/lib/crm-webhook';
 
 export const dynamic = 'force-dynamic';
 
@@ -86,8 +87,17 @@ export async function POST(request: NextRequest) {
   let emailed = false;
 
   try {
-    await (await Inquiries()).insertOne(record);
+    const inserted = await (await Inquiries()).insertOne(record);
     saved = true;
+    await forwardLeadToCrm({
+      platform_lead_id: inserted.insertedId.toString(),
+      name: record.name,
+      email: record.email,
+      phone: record.phone,
+      message: record.message,
+      source: 'website',
+      form_id: 'site-contact',
+    });
   } catch (error) {
     console.error('Contact message could not be saved', error);
   }

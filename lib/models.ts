@@ -1,4 +1,4 @@
-import type { Collection } from 'mongodb';
+import type { Collection, ObjectId } from 'mongodb';
 import { getMongoDb } from './mongo';
 import type { Inquiry, Inspection, Property, UserProfile } from './property-types';
 import type { Product, Quote } from './sales-types';

@@ -3,6 +3,7 @@ import { NextRequest, NextResponse } from 'next/server';
 import { Inspections, Properties, Users } from '@/lib/models';
 import { getAuthenticatedUser } from '@/lib/next-auth';
 import { emailConfigured, sendMail } from '@/lib/mailer';
+import { forwardLeadToCrm } from '@/lib/crm-webhook';
 
 export const dynamic = 'force-dynamic';
 const emailPattern = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
@@ -45,6 +46,18 @@ export async function POST(request: NextRequest) {
       status: 'requested' as const, createdAt: now, updatedAt: now,
     };
     await (await Inspections()).insertOne(inspection);
+    await forwardLeadToCrm({
+      platform_lead_id: inspection.id,
+      name: inspection.requesterName,
+      email: inspection.requesterEmail,
+      phone: inspection.requesterPhone,
+      message: `${inspection.message || 'Inspection requested'}\n\nProperty: ${inspection.propertyTitle}\nPreferred time: ${inspection.preferredAt}`,
+      source: 'website',
+      form_id: 'inspection-request',
+      property_id: inspection.propertyId,
+      property_title: inspection.propertyTitle,
+      preferred_at: inspection.preferredAt,
+    });
     const responsibleParty = ownerId ? await (await Users()).findOne({ id: ownerId }) : null;
     await sendNotice(responsibleParty?.email, `Inspection requested: ${property.title}`, `${inspection.requesterName} requested an inspection for ${property.title}. Preferred time: ${date.toLocaleString()}. Sign in to manage inspection requests.`);
     return NextResponse.json({ ok: true, inspectionId: inspection.id, status: inspection.status }, { status: 201 });
