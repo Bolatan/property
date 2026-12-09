@@ -21,7 +21,7 @@ export default function RootLayout({
   children: React.ReactNode;
 }) {
   return (
-    <html lang="en" className={`${inter.variable} ${fraunces.variable}`}>
+    <html lang="en" className={`bg-background ${inter.variable} ${fraunces.variable}`}>
       <body className="font-sans">{children}</body>
     </html>
   );
