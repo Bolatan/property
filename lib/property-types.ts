@@ -1,5 +1,15 @@
 export type UserRole = 'seeker' | 'buyer' | 'tenant' | 'owner' | 'agent' | 'developer' | 'admin' | 'business';
 
+export interface PropertyMedia {
+  id: string;
+  type: 'image' | 'video';
+  name: string;
+  contentType: string;
+  size: number;
+  url: string;
+  uploadedAt: string;
+}
+
 export interface Property {
   _id: string;
   listingId?: string;
@@ -19,6 +29,7 @@ export interface Property {
   areaSqm: number;
   image: string;
   images?: string[];
+  media?: PropertyMedia[];
   virtualTourUrl?: string;
   description: string;
   featured: boolean;
