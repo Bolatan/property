@@ -1,12 +1,11 @@
 import './globals.css';
 import type { Metadata } from 'next';
-import { Inter, Fraunces } from 'next/font/google';
+import { Poppins } from 'next/font/google';
 
-const inter = Inter({ subsets: ['latin'], variable: '--font-sans' });
-const fraunces = Fraunces({
+const poppins = Poppins({
   subsets: ['latin'],
-  variable: '--font-display',
-  axes: ['opsz'],
+  weight: ['400', '500', '600', '700'],
+  variable: '--font-sans',
 });
 
 export const metadata: Metadata = {
@@ -21,7 +20,7 @@ export default function RootLayout({
   children: React.ReactNode;
 }) {
   return (
-    <html lang="en" className={`bg-background ${inter.variable} ${fraunces.variable}`}>
+    <html lang="en" className={`bg-background ${poppins.variable}`}>
       <body className="font-sans">{children}</body>
     </html>
   );

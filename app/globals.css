@@ -3,6 +3,7 @@
 @tailwind utilities;
 
 :root {
+  --font-display: var(--font-sans);
   --background: 40 33% 97%;
   --foreground: 160 15% 12%;
   --card: 0 0% 100%;
