@@ -198,6 +198,10 @@ export async function POST(request: NextRequest) {
 }
 
 export async function PATCH(request: NextRequest) {
+  if (request.headers.get('origin') !== request.nextUrl.origin) {
+    return NextResponse.json({ error: 'Request origin is invalid.' }, { status: 403 });
+  }
+
   const result = await requireAdmin(request);
   if (result.response) return result.response;
 
@@ -208,7 +212,7 @@ export async function PATCH(request: NextRequest) {
     }
 
     const record = body as Record<string, unknown>;
-    const allowedKeys = new Set(['id', 'role', 'isActive']);
+    const allowedKeys = new Set(['id', 'role', 'isActive', 'name', 'phone', 'organization']);
     if (Object.keys(record).some((key) => !allowedKeys.has(key))) {
       return NextResponse.json({ error: 'User changes are invalid.' }, { status: 400 });
     }
@@ -218,8 +222,27 @@ export async function PATCH(request: NextRequest) {
 
     const hasRole = Object.hasOwn(record, 'role');
     const hasStatus = Object.hasOwn(record, 'isActive');
-    if (hasRole === hasStatus) {
-      return NextResponse.json({ error: 'Change one account field at a time.' }, { status: 400 });
+    const profileFields = ['name', 'phone', 'organization'] as const;
+    const hasProfile = profileFields.some((field) => Object.hasOwn(record, field));
+    if (Number(hasRole) + Number(hasStatus) + Number(hasProfile) !== 1) {
+      return NextResponse.json({ error: 'Change one account area at a time.' }, { status: 400 });
+    }
+
+    if (hasProfile) {
+      if (!profileFields.every((field) => Object.hasOwn(record, field))) {
+        return NextResponse.json({ error: 'Name, phone, and organization are required.' }, { status: 400 });
+      }
+      const name = typeof record.name === 'string' ? record.name.trim() : '';
+      const phone = typeof record.phone === 'string' ? record.phone.trim() : null;
+      const organization = typeof record.organization === 'string' ? record.organization.trim() : null;
+      if (name.length < 2 || name.length > 120 || phone === null || phone.length > 40 || (phone && phone.length < 7) || organization === null || organization.length > 160) {
+        return NextResponse.json({ error: 'Profile details are invalid.' }, { status: 400 });
+      }
+      const changed = await updateManagedUser(result.auth!.user.id, record.id, {
+        profile: { name, phone, organization },
+      });
+      if (!changed.ok) return NextResponse.json({ error: changed.error }, { status: changed.status });
+      return NextResponse.json({ ok: true });
     }
 
     if (hasRole && !isAdminUserRole(record.role)) {

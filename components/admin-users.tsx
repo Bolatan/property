@@ -3,11 +3,19 @@
 import { useState, type FormEvent } from 'react';
 import Link from 'next/link';
 import useSWR from 'swr';
-import { ArrowLeft, ChevronLeft, ChevronRight, KeyRound, Plus, Search } from 'lucide-react';
+import { ArrowLeft, ChevronLeft, ChevronRight, KeyRound, Pencil, Plus, Search } from 'lucide-react';
 import SiteHeader from '@/components/site-header';
 import SiteFooter from '@/components/site-footer';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from '@/components/ui/dialog';
 import { Input } from '@/components/ui/input';
 import {
   Select,
@@ -50,7 +58,7 @@ type UserDirectory = {
   roles: UserRole[];
 };
 
-type UserChange = { role: UserRole } | { isActive: boolean };
+type UserChange = { role: UserRole } | { isActive: boolean } | { name: string; phone: string; organization: string };
 
 const ROLE_LABELS: Record<UserRole, string> = {
   seeker: 'Seeker',
@@ -87,6 +95,8 @@ export default function AdminUsers() {
   const [createOpen, setCreateOpen] = useState(false);
   const [creating, setCreating] = useState(false);
   const [createRole, setCreateRole] = useState<UserRole>('buyer');
+  const [editingUser, setEditingUser] = useState<ManagedUser | null>(null);
+  const [savingProfile, setSavingProfile] = useState(false);
 
   const params = new URLSearchParams({ search, role, status, offset: String(offset) });
   const { data, error, isLoading, mutate } = useSWR<UserDirectory>(`/api/admin/users?${params}`, fetchDirectory);
@@ -151,6 +161,37 @@ export default function AdminUsers() {
       setActionError(cause instanceof Error ? cause.message : 'Unable to create this account.');
     } finally {
       setCreating(false);
+    }
+  }
+
+  async function saveProfile(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    if (!editingUser) return;
+
+    const formData = new FormData(event.currentTarget);
+    setSavingProfile(true);
+    setActionError('');
+    setNotice('');
+    try {
+      const response = await fetch('/api/admin/users', {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          id: editingUser.id,
+          name: String(formData.get('name') || ''),
+          phone: String(formData.get('phone') || ''),
+          organization: String(formData.get('organization') || ''),
+        }),
+      });
+      const result = await response.json();
+      if (!response.ok) throw new Error(result.error || 'Unable to update this profile.');
+      setNotice(`${editingUser.name || 'User'}’s profile was updated.`);
+      setEditingUser(null);
+      await mutate();
+    } catch (cause) {
+      setActionError(cause instanceof Error ? cause.message : 'Unable to update this profile.');
+    } finally {
+      setSavingProfile(false);
     }
   }
 
@@ -219,6 +260,37 @@ export default function AdminUsers() {
 
       {createOpen && <form onSubmit={createUser} className="mt-5 rounded-xl border bg-card p-5" aria-label="Add user form"><div><h3 className="font-semibold">Create an account</h3><p className="mt-1 text-sm text-muted-foreground">The user will receive a secure link to set their password.</p></div><div className="mt-4 grid gap-4 sm:grid-cols-2 lg:grid-cols-3"><label className="flex flex-col gap-2 text-sm font-medium">Full name<Input name="name" autoComplete="name" minLength={2} maxLength={120} required /></label><label className="flex flex-col gap-2 text-sm font-medium">Email address<Input name="email" type="email" autoComplete="email" maxLength={254} required /></label><label className="flex flex-col gap-2 text-sm font-medium">Phone number<Input name="phone" type="tel" autoComplete="tel" minLength={7} maxLength={40} /></label><label className="flex flex-col gap-2 text-sm font-medium">Organization <span className="font-normal text-muted-foreground">Optional</span><Input name="organization" autoComplete="organization" maxLength={160} /></label><label className="flex flex-col gap-2 text-sm font-medium">Account role<Select value={createRole} onValueChange={(value) => setCreateRole(value as UserRole)}><SelectTrigger aria-label="New account role"><SelectValue /></SelectTrigger><SelectContent><SelectGroup>{(data?.roles || []).map((item) => <SelectItem key={item} value={item}>{ROLE_LABELS[item]}</SelectItem>)}</SelectGroup></SelectContent></Select></label></div><div className="mt-5 flex justify-end"><Button type="submit" disabled={creating}>{creating ? 'Creating account…' : 'Create user'}</Button></div></form>}
 
+      <Dialog open={Boolean(editingUser)} onOpenChange={(open) => { if (!open && !savingProfile) setEditingUser(null); }}>
+        <DialogContent>
+          <DialogHeader>
+            <DialogTitle>Edit user profile</DialogTitle>
+            <DialogDescription>Update profile details for {editingUser?.name || 'this account'}. Email stays unchanged; password resets use a secure email link.</DialogDescription>
+          </DialogHeader>
+          {editingUser && <form key={editingUser.id} onSubmit={saveProfile} className="flex flex-col gap-4">
+            <p className="text-sm text-muted-foreground">{editingUser.email}</p>
+            <Button
+              type="button"
+              size="sm"
+              variant="outline"
+              className="self-start"
+              disabled={pendingId === editingUser.id || editingUser.id === data?.viewerId || !editingUser.isActive || editingUser.emailVerified !== true}
+              title={!editingUser.isActive || editingUser.emailVerified !== true ? 'Password reset links require an active, verified account.' : undefined}
+              onClick={() => void resetPassword(editingUser)}
+            >
+              <KeyRound data-icon="inline-start" />
+              {pendingId === editingUser.id ? 'Sending reset link…' : 'Send password reset link'}
+            </Button>
+            <label className="flex flex-col gap-2 text-sm font-medium">Full name<Input name="name" autoComplete="name" defaultValue={editingUser.name} minLength={2} maxLength={120} required /></label>
+            <label className="flex flex-col gap-2 text-sm font-medium">Phone number<Input name="phone" type="tel" autoComplete="tel" defaultValue={editingUser.phone || ''} minLength={7} maxLength={40} /></label>
+            <label className="flex flex-col gap-2 text-sm font-medium">Organization <span className="font-normal text-muted-foreground">Optional</span><Input name="organization" autoComplete="organization" defaultValue={editingUser.organization || ''} maxLength={160} /></label>
+            <DialogFooter>
+              <Button type="button" variant="outline" disabled={savingProfile} onClick={() => setEditingUser(null)}>Cancel</Button>
+              <Button type="submit" disabled={savingProfile}>{savingProfile ? 'Saving…' : 'Save profile'}</Button>
+            </DialogFooter>
+          </form>}
+        </DialogContent>
+      </Dialog>
+
       {isLoading && !data ? <p className="py-12 text-center text-sm text-muted-foreground">Loading user accounts…</p> : !data ? null : data.users.length === 0 ? <div className="py-16 text-center"><p className="font-medium">No accounts found</p><p className="mt-1 text-sm text-muted-foreground">Try a different search or filter.</p></div> : <div className="mt-4 rounded-xl border bg-card">
         <Table>
           <TableHeader><TableRow><TableHead>User</TableHead><TableHead>Role</TableHead><TableHead>Account</TableHead><TableHead>Email</TableHead><TableHead>Joined</TableHead><TableHead className="text-right">Actions</TableHead></TableRow></TableHeader>
@@ -233,6 +305,7 @@ export default function AdminUsers() {
               <TableCell><Badge variant={user.emailVerified === true ? 'secondary' : 'outline'}>{user.emailVerified === true ? 'Verified' : user.emailVerified === false ? 'Unverified' : 'Unknown'}</Badge>{user.agentVerified !== null && <p className="mt-1 text-xs text-muted-foreground">Agent {user.agentVerified ? 'verified' : 'unverified'}</p>}</TableCell>
               <TableCell className="whitespace-nowrap text-muted-foreground">{formatDate(user.createdAt)}</TableCell>
               <TableCell><div className="flex min-w-60 flex-wrap justify-end gap-2">
+                <Button type="button" size="sm" variant="outline" disabled={busy} onClick={() => setEditingUser(user)} aria-label={`Edit profile for ${user.name}`}><Pencil data-icon="inline-start" />Edit</Button>
                 <Select value={selectedRole} onValueChange={(value) => setRoleDrafts((current) => ({ ...current, [user.id]: value as UserRole }))} disabled={isSelf || busy}>
                   <SelectTrigger aria-label={`Role for ${user.name}`} className="w-36"><SelectValue /></SelectTrigger><SelectContent><SelectGroup>{data.roles.map((item) => <SelectItem key={item} value={item}>{ROLE_LABELS[item]}</SelectItem>)}</SelectGroup></SelectContent>
                 </Select>
