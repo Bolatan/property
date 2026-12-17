@@ -27,8 +27,9 @@ export type PropertyMediaUploadChunkDoc = {
   data: Buffer;
   expiresAt: Date;
 };
-export type InquiryDoc = Inquiry;
-export type InspectionDoc = Inspection;
+type CrmSyncState = { crmSyncPending?: boolean; crmSyncAttemptedAt?: string };
+export type InquiryDoc = Inquiry & CrmSyncState;
+export type InspectionDoc = Inspection & CrmSyncState;
 export type AuditEvent = { actorId: string; action: string; targetType: string; targetId: string; details?: Record<string, unknown>; createdAt: string };
 export type ContentDocument = { key: string; value: unknown; updatedAt: string; updatedBy: string };
 export type PaymentDoc = {

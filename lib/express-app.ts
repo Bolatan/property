@@ -1,5 +1,6 @@
 import express, { type Request, type Response } from 'express';
 import roleRoutes from './role-routes';
+import { syncInquiryToCrm } from './crm-lead-sync';
 import { Properties, Inquiries, type PropertyDoc } from './models';
 
 /** Express API. Run as a standalone Node service with `npm run start:api`. */
@@ -56,7 +57,16 @@ app.post('/api/inquiries', async (req: Request, res: Response) => {
     if (typeof name !== 'string' || !name.trim() || typeof email !== 'string' || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email) || typeof phone !== 'string' || !phone.trim() || typeof message !== 'string' || !message.trim()) {
       res.status(400).json({ error: 'Please fill in all fields with a valid email address.' }); return;
     }
-    await (await Inquiries()).insertOne({ name: name.trim().slice(0, 200), email: email.trim().slice(0, 320), phone: phone.trim().slice(0, 50), message: message.trim().slice(0, 4000), propertyId: typeof propertyId === 'string' ? propertyId : null, createdAt: new Date().toISOString() });
+    const id = typeof propertyId === 'string' ? propertyId.trim() : '';
+    let property = id ? await (await Properties()).findOne({ listingId: id }) : null;
+    if (id && !property && /^[a-f\d]{24}$/i.test(id)) {
+      const { ObjectId } = await import('mongodb');
+      property = await (await Properties()).findOne({ _id: new ObjectId(id) });
+    }
+    if (id && !property) { res.status(404).json({error:'Property not found'}); return; }
+    const record = { name: name.trim().slice(0, 200), email: email.trim().slice(0, 320), phone: phone.trim().slice(0, 50), message: message.trim().slice(0, 4000), propertyId: id || null, propertyTitle: property?.title || 'General enquiry', createdAt: new Date().toISOString(), crmSyncPending: true };
+    const inserted = await (await Inquiries()).insertOne(record);
+    await syncInquiryToCrm(inserted.insertedId, record);
     res.status(201).json({ ok: true });
   } catch (err) { console.error('POST /api/inquiries failed', err); res.status(500).json({ error: 'Something went wrong. Please try again.' }); }
 });
