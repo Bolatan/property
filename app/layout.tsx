@@ -2,6 +2,7 @@ import './globals.css';
 import type { Metadata } from 'next';
 import { Poppins } from 'next/font/google';
 import { BackToTopButton } from '@/components/back-to-top-button';
+import { BotpressWebchat } from '@/components/botpress-webchat';
 
 const poppins = Poppins({
   subsets: ['latin'],
@@ -25,6 +26,7 @@ export default function RootLayout({
       <body className="font-sans">
         {children}
         <BackToTopButton />
+        <BotpressWebchat />
       </body>
     </html>
   );
