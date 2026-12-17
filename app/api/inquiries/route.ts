@@ -3,7 +3,7 @@ import { NextRequest, NextResponse } from 'next/server';
 import { AuditEvents, Inquiries, Properties, Users } from '@/lib/models';
 import { getAuthenticatedUser } from '@/lib/next-auth';
 import { emailConfigured, sendMail } from '@/lib/mailer';
-import { forwardLeadToCrm } from '@/lib/crm-webhook';
+import { syncInquiryToCrm } from '@/lib/crm-lead-sync';
 
 export const dynamic = 'force-dynamic';
 function jsonError(message: string, status: number) { return NextResponse.json({ error: message }, { status }); }
@@ -33,19 +33,9 @@ export async function POST(request: NextRequest) {
     if (!property && ObjectId.isValid(propertyId)) property = await properties.findOne({ _id: new ObjectId(propertyId) });
     if (!property || property.status === 'sold' || property.listingStatus && property.listingStatus !== 'available') return jsonError('This property is no longer available for enquiries.', 404);
     const auth = await getAuthenticatedUser(request); const ownerId = property.agentId || property.ownerId || undefined;
-    const inquiry = { name: name.trim().slice(0, 200), email: normalizedEmail.slice(0, 320), phone: phone.trim().slice(0, 50), message: message.trim().slice(0, 4000), propertyId, propertyTitle: property.title, ownerId, requesterId: auth?.user.id, createdAt: new Date().toISOString(), status: 'new' as const };
+    const inquiry = { name: name.trim().slice(0, 200), email: normalizedEmail.slice(0, 320), phone: phone.trim().slice(0, 50), message: message.trim().slice(0, 4000), propertyId, propertyTitle: property.title, ownerId, requesterId: auth?.user.id, createdAt: new Date().toISOString(), status: 'new' as const, crmSyncPending: true };
     const inserted = await (await Inquiries()).insertOne(inquiry);
-    await forwardLeadToCrm({
-      platform_lead_id: inserted.insertedId.toString(),
-      name: inquiry.name,
-      email: inquiry.email,
-      phone: inquiry.phone,
-      message: `${inquiry.message}\n\nProperty: ${inquiry.propertyTitle}`,
-      source: 'website',
-      form_id: 'property-enquiry',
-      property_id: inquiry.propertyId,
-      property_title: inquiry.propertyTitle,
-    });
+    await syncInquiryToCrm(inserted.insertedId, inquiry);
     let responsibleEmail: string | undefined; if (ownerId) responsibleEmail = (await (await Users()).findOne({ id: ownerId }))?.email;
     await notifyResponsibleParty(responsibleEmail, property.title, inquiry.name);
     return NextResponse.json({ ok: true, inquiryId: inserted.insertedId?.toString() }, { status: 201 });

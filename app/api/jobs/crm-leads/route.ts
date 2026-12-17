@@ -1,0 +1,23 @@
+import { timingSafeEqual } from 'node:crypto';
+import { NextRequest, NextResponse } from 'next/server';
+import { getAuthenticatedUser } from '@/lib/next-auth';
+import { retryPendingCrmLeads } from '@/lib/crm-lead-sync';
+
+export const dynamic = 'force-dynamic';
+async function retry() {
+  try { return NextResponse.json(await retryPendingCrmLeads()); }
+  catch { return NextResponse.json({ error: 'Unable to retry CRM leads' }, { status: 500 }); }
+}
+export async function GET(req: NextRequest) {
+  const expected = process.env.CRON_SECRET?.trim();
+  if (!expected) return NextResponse.json({error:'Cron secret not configured'}, {status:503});
+  const actual = Buffer.from(req.headers.get('authorization') || '');
+  const target = Buffer.from('Bearer ' + expected);
+  if(actual.length !== target.length || !timingSafeEqual(actual,target)) return NextResponse.json({error:'Unauthorized'}, {status:401});
+  return retry();
+}
+export async function POST(req: NextRequest) {
+  const auth = await getAuthenticatedUser(req);
+  if(auth?.user.role !== 'admin') return NextResponse.json({error:'Forbidden'}, {status:403});
+  return retry();
+}
