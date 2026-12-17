@@ -19,3 +19,13 @@ Provision the first administrator using `POST /api/auth/bootstrap-admin` with `A
 ## Team page staff
 
 The `/team` page lists the people in `lib/staff.ts`. Edit that file to add, change or remove staff (name, title, bio, optional photo, email, phone and LinkedIn). To use a photo, upload the image to `public/staff/` and set `photo: '/staff/<file name>'`. The three sample profiles marked `placeholder: true` should be replaced with real people. Separately, agents an administrator has marked verified (Admin dashboard, "Verify agent") appear under "Verified property agents".
+
+## CRM-connected website chat
+
+To use the custom branded webchat, first deploy the CRM Botpress bridge and configure its Botpress Chat API on a bot that supports the Chat integration. See the CRM repository's `docs/botpress-chat.md` for setup and testing. Then set these **server-only** Vercel environment variables:
+
+- `CRM_CHAT_ENABLED=true` — select the custom chat widget (default: existing native Botpress widget).
+- `CRM_CHAT_URL=https://crm-eight-sigma-12.vercel.app/` — CRM origin.
+- `BOTPRESS_BRIDGE_SECRET` — same random 32+ character secret configured in the CRM, never public.
+
+Redeploy after changing variables. Open the site and send a test message; confirm AI and human responses appear in the same chat. The custom widget includes the linked “Powered by Techtrends Nigeria” footer. It does not modify or hide branding in the vendor-hosted widget. Confirm your Botpress workspace permits this custom client before enabling it. No native Viber session is migrated into the new cookie-based chat. Keep the default widget until the CRM bridge and Botpress Chat integration have been verified. Visitors can start a new chat; previous messages remain stored in the CRM. Text messaging is supported; rich Botpress payloads currently appear as text descriptions.
