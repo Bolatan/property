@@ -3,6 +3,7 @@ import type { Metadata } from 'next';
 import { Poppins } from 'next/font/google';
 import { BackToTopButton } from '@/components/back-to-top-button';
 import { TechtrendsWebchat } from '@/components/techtrends-webchat';
+import { chatApiBridgeEnabled } from '@/lib/customer-chat-mode';
 import { BotpressWebchat } from '@/components/botpress-webchat';
 
 const poppins = Poppins({
@@ -27,7 +28,7 @@ export default function RootLayout({
       <body className="font-sans">
         {children}
         <BackToTopButton />
-        {process.env.CRM_CHAT_ENABLED === 'true' ? <TechtrendsWebchat /> : <BotpressWebchat />}
+        {chatApiBridgeEnabled() ? <TechtrendsWebchat /> : <BotpressWebchat />}
       </body>
     </html>
   );

@@ -1,6 +1,8 @@
 import { randomBytes } from 'node:crypto';
 import { NextRequest, NextResponse } from 'next/server';
 
+import { chatApiBridgeEnabled } from '@/lib/customer-chat-mode';
+
 export const runtime='nodejs';
 export const dynamic='force-dynamic';
 const COOKIE='property_chat_session';
@@ -10,7 +12,7 @@ function session(res:NextResponse,token:string){
  res.cookies.set(COOKIE,token,{httpOnly:true,secure:process.env.NODE_ENV==='production',sameSite:'lax',path:'/api/customer-chat',maxAge:60*60*24*30});
  return res;
 }
-function configured(){return process.env.CRM_CHAT_ENABLED==='true'&&Boolean(process.env.BOTPRESS_BRIDGE_SECRET&&process.env.BOTPRESS_BRIDGE_SECRET.length>=32);}
+const configured=chatApiBridgeEnabled;
 async function forward(token:string,body?:unknown){
  const origin=new URL(process.env.CRM_CHAT_URL||'https://crm-eight-sigma-12.vercel.app/');
  if(origin.protocol!=='https:'&&process.env.NODE_ENV==='production')return json({error:'Chat connection is not configured'},503);
