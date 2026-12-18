@@ -1,3 +1,4 @@
+import { listingCreated, syncPropertyListing } from '@/lib/crm-property-sync';
 import { randomUUID } from 'crypto';
 import { NextRequest, NextResponse } from 'next/server';
 import { AuditEvents, Properties } from '@/lib/models';
@@ -40,7 +41,8 @@ export async function POST(request: NextRequest) {
     if (!validation.property) return NextResponse.json({ error: validation.error }, { status: 400 });
     validation.property.listingStatus ??= 'available';
     validation.property.listingId ??= randomUUID();
-    const inserted = await (await Properties()).insertOne(validation.property);
+    const inserted = await (await Properties()).insertOne({ ...validation.property, ...listingCreated });
+    await syncPropertyListing(inserted.insertedId);
     const listingId = validation.property.listingId;
     await writeAudit(result.auth!.user.id, 'property.created', listingId, { title: validation.property.title });
     return NextResponse.json({ ok: true, property: { ...validation.property, _id: String(inserted.insertedId) } }, { status: 201 });

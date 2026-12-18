@@ -48,6 +48,24 @@ export default function AdminProperties() {
     });
   }, [properties, query, status]);
 
+  async function syncCrmListings() {
+    setBusy(true); setNotice(''); setActionError('');
+    try {
+      let total = 0, pending = 0;
+      // Bounded loop; avoid repeated requests when no progress can be made.
+      for (let batch = 0; batch < 5; batch += 1) {
+        const response = await fetch('/api/admin/properties/crm-sync', {method:'POST'});
+        const data = await response.json();
+        if (!response.ok) throw new Error(data.error || 'CRM sync failed.');
+        total += data.synced; pending = data.pending;
+        if (!pending || !data.synced) break;
+      }
+      setNotice(`${total} listings/removals acknowledged by CRM. ${pending} pending.${pending ? ' Click Sync to CRM again or wait for the daily retry.' : ''}`);
+      await mutate();
+    } catch (e) { setActionError(e instanceof Error ? e.message : 'CRM sync failed.'); }
+    finally { setBusy(false); }
+  }
+
   async function saveProperty(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     if (!mode) return;
@@ -134,7 +152,7 @@ export default function AdminProperties() {
 
   return <div className="min-h-screen bg-muted/30"><SiteHeader /><main className="mx-auto max-w-7xl px-4 pb-20 pt-28 sm:px-6 lg:px-8">
     <Link href="/admin" className="inline-flex items-center gap-2 text-sm font-medium text-muted-foreground hover:text-foreground"><ArrowLeft aria-hidden="true" size={16} /> Back to administration</Link>
-    <div className="mt-6 flex flex-col gap-5 sm:flex-row sm:items-end sm:justify-between"><div><p className="text-sm font-semibold uppercase tracking-widest text-accent">Administration / Inventory</p><h1 className="mt-2 font-display text-4xl font-semibold">Property inventory</h1><p className="mt-2 max-w-2xl text-muted-foreground">Create and maintain the listings shown across the platform.</p></div><Button onClick={startCreating}><Plus data-icon="inline-start" /> Add property</Button></div>
+    <div className="mt-6 flex flex-col gap-5 sm:flex-row sm:items-end sm:justify-between"><div><p className="text-sm font-semibold uppercase tracking-widest text-accent">Administration / Inventory</p><h1 className="mt-2 font-display text-4xl font-semibold">Property inventory</h1><p className="mt-2 max-w-2xl text-muted-foreground">Create and maintain the listings shown across the platform.</p></div><div className="flex flex-wrap gap-2"><Button variant="outline" disabled={busy} onClick={syncCrmListings}>Sync to CRM</Button><Button disabled={busy} onClick={startCreating}><Plus data-icon="inline-start" /> Add property</Button></div></div>
 
     {(error || actionError) && <p role="alert" className="mt-5 rounded-lg border border-destructive/30 bg-destructive/5 px-4 py-3 text-sm text-destructive">{actionError || error?.message}</p>}
     {notice && <p role="status" className="mt-5 rounded-lg border border-primary/20 bg-primary/5 px-4 py-3 text-sm text-primary">{notice}</p>}

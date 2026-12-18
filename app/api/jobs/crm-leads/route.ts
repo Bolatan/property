@@ -1,3 +1,4 @@
+import { retryPendingCrmListings } from '@/lib/crm-property-sync';
 import { timingSafeEqual } from 'node:crypto';
 import { NextRequest, NextResponse } from 'next/server';
 import { getAuthenticatedUser } from '@/lib/next-auth';
@@ -5,7 +6,7 @@ import { retryPendingCrmLeads } from '@/lib/crm-lead-sync';
 
 export const dynamic = 'force-dynamic';
 async function retry() {
-  try { return NextResponse.json(await retryPendingCrmLeads()); }
+  try { const [leads,propertyListings] = await Promise.all([retryPendingCrmLeads(),retryPendingCrmListings()]); return NextResponse.json({...leads,propertyListings}); }
   catch { return NextResponse.json({ error: 'Unable to retry CRM leads' }, { status: 500 }); }
 }
 export async function GET(req: NextRequest) {

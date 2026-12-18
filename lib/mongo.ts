@@ -5,7 +5,7 @@ const globalForMongo = globalThis as typeof globalThis & {
 };
 
 /** Reuse one MongoDB connection across Next.js reloads and Express requests. */
-export async function getMongoDb(): Promise<Db> {
+export async function getMongoClient(): Promise<MongoClient> {
   const uri = process.env.MONGODB_URI;
   if (!uri) {
     throw new Error('MONGODB_URI is required to connect to MongoDB.');
@@ -15,6 +15,10 @@ export async function getMongoDb(): Promise<Db> {
     globalForMongo.mongoClientPromise = new MongoClient(uri).connect();
   }
 
-  const client = await globalForMongo.mongoClientPromise;
+  return globalForMongo.mongoClientPromise;
+}
+
+export async function getMongoDb(): Promise<Db> {
+  const client = await getMongoClient();
   return client.db(process.env.MONGODB_DB || undefined);
 }
