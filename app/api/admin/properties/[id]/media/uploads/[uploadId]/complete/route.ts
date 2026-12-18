@@ -1,3 +1,4 @@
+import { listingChanged, syncPropertyListing } from '@/lib/crm-property-sync';
 import { GridFSBucket, ObjectId } from 'mongodb';
 import { NextRequest, NextResponse } from 'next/server';
 import { Readable } from 'node:stream';
@@ -113,9 +114,10 @@ export async function POST(request: NextRequest, { params }: { params: { id: str
       uploadedAt: upload.createdAt,
     };
     completedMedia = media;
-    const update = await latestProperty.properties.updateOne(latestProperty.filter, { $addToSet: { media } });
+    const update = await latestProperty.properties.updateOne({_id:latestProperty.property._id}, { $addToSet: { media }, $set:{crmListingPending:true}, $inc:listingChanged });
     if (!update.matchedCount) throw new Error('PROPERTY_NOT_FOUND');
     attached = true;
+    await syncPropertyListing(latestProperty.property._id);
 
     await writePropertyMediaAudit(result.auth.user.id, 'property.media.uploaded', propertyId, upload.fileId, {
       uploadId: upload.uploadId,

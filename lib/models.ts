@@ -3,7 +3,9 @@ import { getMongoDb } from './mongo';
 import type { Inquiry, Inspection, Property, PropertyMedia, UserProfile } from './property-types';
 import type { Product, Quote } from './sales-types';
 
-export type PropertyDoc = Omit<Property, '_id'>;
+export type PropertyDoc = Omit<Property, '_id'> & { crmListingRevision?: number; crmListingPending?: boolean; crmListingAttemptedAt?: string };
+export type PropertyTombstone = { _id: ObjectId; revision: number; crmListingPending: boolean; crmListingAttemptedAt?: string };
+export const PropertyTombstones = async () => (await getMongoDb()).collection<PropertyTombstone>('property_crm_tombstones');
 export type PropertyMediaUploadDoc = {
   uploadId: string;
   fileId: string;

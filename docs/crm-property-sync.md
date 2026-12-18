@@ -1,0 +1,7 @@
+# Website property sync
+
+Deploy the receiving CRM change first. Set the same random secret (at least 32 characters) as CRM_PROPERTY_WEBHOOK_SECRET in both Vercel projects. The website defaults to https://crm-eight-sigma-12.vercel.app/backend/v1/oik/public/website-properties; override with CRM_PROPERTY_WEBHOOK_URL if needed. PROPERTY_PUBLIC_URL optionally sets the public HTTPS origin for relative media links. Existing CRM_VERCEL_PROTECTION_BYPASS may be reused for the configured CRM target.
+
+New listings, changes, media attachment/removal and verification changes send a signed snapshot immediately. Existing properties and unacknowledged changes are picked up by the existing daily /api/jobs/crm-leads cron (20 listings and 10 removals per batch). CRON_SECRET is required. A signed-in website admin can POST to that same endpoint to process another batch, without adding more cron jobs. The response propertyListings.pending shows outstanding work. Failed deliveries never undo a successful listing save. Removal uses a MongoDB transaction (Atlas/replica set required) and persists a tombstone, preventing stale retries from restoring removed properties. Media stays in the website MongoDB GridFS; only metadata and URLs are sent.
+
+In website Administration → Property inventory select **Sync to CRM** to process existing records immediately (up to five bounded batches per click). Click again if records remain pending.
