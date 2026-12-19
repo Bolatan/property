@@ -74,7 +74,10 @@ export function validateBlogPost(input: unknown): { post?: Pick<BlogPost, 'slug'
   const data = input as Record<string, unknown>;
   const values = ['slug', 'title', 'category', 'date', 'excerpt', 'intro', 'image'] as const;
   const limits: Record<string, number> = { slug: 100, title: 180, category: 80, date: 80, excerpt: 600, intro: 4000, image: 1000 };
-  for (const name of values) if (typeof data[name] !== 'string' || !data[name].trim() || String(data[name]).length > limits[name]) return { error: `Enter a valid ${name} (maximum ${limits[name]} characters).` };
+  for (const name of values) {
+    const value = data[name];
+    if (typeof value !== 'string' || !value.trim() || value.length > limits[name]) return { error: `Enter a valid ${name} (maximum ${limits[name]} characters).` };
+  }
   const slug = String(data.slug).trim().toLowerCase();
   if (!/^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(slug)) return { error: 'Slug must contain lowercase words, numbers, and hyphens only.' };
   const image = String(data.image).trim();
