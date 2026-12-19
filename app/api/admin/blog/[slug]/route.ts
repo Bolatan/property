@@ -21,11 +21,11 @@ export async function PATCH(request: NextRequest, { params }: { params: { slug: 
     if (validation.post.slug !== params.slug) return NextResponse.json({ error: 'The slug cannot be changed after creation.' }, { status: 400 });
     await ensureSeededBlogPosts();
     const posts = await BlogPosts();
-    const previous = await posts.findOne({ slug: params.slug });
+    const previous = await posts.findOne({ slug: params.slug, status: { $ne: 'deleted' } });
     if (!previous) return NextResponse.json({ error: 'Blog post not found.' }, { status: 404 });
     const now = new Date().toISOString();
     const update = { ...validation.post, updatedAt: now, publishedAt: validation.post.status === 'published' ? previous.publishedAt || now : null };
-    await posts.updateOne({ slug: params.slug }, { $set: update });
+    await posts.updateOne({ slug: params.slug, status: { $ne: 'deleted' } }, { $set: update });
     await (await AuditEvents()).insertOne({ actorId: result.auth!.user.id, action: 'blog.updated', targetType: 'blog', targetId: params.slug, createdAt: now, details: { status: update.status } });
     return NextResponse.json({ ok: true });
   } catch (error) {
@@ -39,8 +39,8 @@ export async function DELETE(request: NextRequest, { params }: { params: { slug:
   if (result.response) return result.response;
   try {
     await ensureSeededBlogPosts();
-    const deleted = await (await BlogPosts()).findOneAndDelete({ slug: params.slug });
-    if (!deleted) return NextResponse.json({ error: 'Blog post not found.' }, { status: 404 });
+    const deleted = await (await BlogPosts()).updateOne({ slug: params.slug, status: { $ne: 'deleted' } }, { $set: { status: 'deleted', updatedAt: new Date().toISOString() } });
+    if (!deleted.matchedCount) return NextResponse.json({ error: 'Blog post not found.' }, { status: 404 });
     await (await AuditEvents()).insertOne({ actorId: result.auth!.user.id, action: 'blog.deleted', targetType: 'blog', targetId: params.slug, createdAt: new Date().toISOString() });
     return NextResponse.json({ ok: true });
   } catch (error) {
