@@ -17,7 +17,7 @@ export async function GET(request: NextRequest) {
   if (result.response) return result.response;
   try {
     await ensureSeededBlogPosts();
-    const posts = await (await BlogPosts()).find({}).sort({ updatedAt: -1 }).toArray();
+    const posts = await (await BlogPosts()).find({ status: { $ne: 'deleted' } }).sort({ updatedAt: -1 }).toArray();
     return NextResponse.json({ posts: posts.map(({ _id, ...post }) => post) });
   } catch (error) {
     console.error('Blog listing failed', error);
