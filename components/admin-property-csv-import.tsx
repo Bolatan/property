@@ -1,0 +1,298 @@
+'use client';
+
+import { useRef, useState } from 'react';
+import { AlertTriangle, CheckCircle2, FileDown, LoaderCircle, X } from 'lucide-react';
+import { Button } from '@/components/ui/button';
+import { Input } from '@/components/ui/input';
+
+type CsvRecord = { lineNumber: number; property: Record<string, unknown> };
+type ImportResult = { lineNumber: number; valid: boolean; imported: boolean; errors: string[] };
+type CsvLine = { cells: string[]; lineNumber: number };
+
+const CSV_COLUMNS = [
+  'title', 'location', 'state', 'type', 'status', 'listingStatus', 'price', 'priceLabel',
+  'bedrooms', 'bathrooms', 'parkingSpaces', 'areaSqm', 'image', 'images', 'virtualTourUrl',
+  'description', 'featured',
+] as const;
+const REQUIRED_COLUMNS = ['title', 'location', 'state', 'type', 'status', 'price', 'areaSqm', 'image', 'description'];
+const MAX_FILE_BYTES = 1_000_000;
+const MAX_ROWS = 200;
+
+function splitCsv(text: string): CsvLine[] {
+  const source = text.replace(/^\uFEFF/, '');
+  const lines: CsvLine[] = [];
+  let cells: string[] = [];
+  let cell = '';
+  let insideQuotes = false;
+  let quoteClosed = false;
+  let lineNumber = 1;
+  let rowLineNumber = 1;
+
+  const finishRow = () => {
+    cells.push(cell);
+    if (cells.some((value) => value.trim())) lines.push({ cells, lineNumber: rowLineNumber });
+    cells = [];
+    cell = '';
+    quoteClosed = false;
+  };
+
+  for (let index = 0; index < source.length; index += 1) {
+    const character = source[index];
+    if (insideQuotes) {
+      if (character === '"' && source[index + 1] === '"') {
+        cell += '"';
+        index += 1;
+      } else if (character === '"') {
+        insideQuotes = false;
+        quoteClosed = true;
+      } else {
+        cell += character;
+        if (character === '\n') lineNumber += 1;
+      }
+      continue;
+    }
+
+    if (quoteClosed) {
+      if (character === ',') {
+        cells.push(cell);
+        cell = '';
+        quoteClosed = false;
+      } else if (character === '\n' || character === '\r') {
+        finishRow();
+        if (character === '\r' && source[index + 1] === '\n') index += 1;
+        lineNumber += 1;
+        rowLineNumber = lineNumber;
+      } else if (character !== ' ' && character !== '\t') {
+        throw new Error(`Unexpected character after a quoted value on line ${lineNumber}.`);
+      }
+      continue;
+    }
+
+    if (character === '"') {
+      if (cell.trim()) throw new Error(`Unexpected quote inside an unquoted value on line ${lineNumber}.`);
+      cell = '';
+      insideQuotes = true;
+    } else if (character === ',') {
+      cells.push(cell);
+      cell = '';
+    } else if (character === '\n' || character === '\r') {
+      finishRow();
+      if (character === '\r' && source[index + 1] === '\n') index += 1;
+      lineNumber += 1;
+      rowLineNumber = lineNumber;
+    } else {
+      cell += character;
+    }
+  }
+
+  if (insideQuotes) throw new Error(`A quoted value is not closed (started on or before line ${rowLineNumber}).`);
+  if (cells.length || cell || quoteClosed) finishRow();
+  return lines;
+}
+
+function parseCsv(text: string): CsvRecord[] {
+  const lines = splitCsv(text);
+  if (lines.length < 2) throw new Error('The CSV needs a header row and at least one property row.');
+
+  const knownColumns = new Map(CSV_COLUMNS.map((column) => [column.toLowerCase(), column]));
+  const headerCells = lines[0].cells.map((cell) => cell.trim().toLowerCase());
+  if (headerCells.some((cell) => !cell)) throw new Error('Every column in the header row needs a name.');
+  if (new Set(headerCells).size !== headerCells.length) throw new Error('The header row contains a duplicate column.');
+
+  const unknownColumns = headerCells.filter((header) => !knownColumns.has(header));
+  if (unknownColumns.length) throw new Error(`Unknown column${unknownColumns.length > 1 ? 's' : ''}: ${unknownColumns.join(', ')}. Use the downloadable template headers.`);
+  const missingColumns = REQUIRED_COLUMNS.filter((column) => !headerCells.includes(column.toLowerCase()));
+  if (missingColumns.length) throw new Error(`Required column${missingColumns.length > 1 ? 's are' : ' is'} missing: ${missingColumns.join(', ')}.`);
+
+  const columns = headerCells.map((header) => knownColumns.get(header)!);
+  const dataLines = lines.slice(1);
+  if (dataLines.length > MAX_ROWS) throw new Error(`Import up to ${MAX_ROWS} properties at a time.`);
+
+  return dataLines.map(({ cells, lineNumber }) => {
+    if (cells.length > columns.length) throw new Error(`Row on line ${lineNumber} has more values than the header row.`);
+    const raw: Record<string, string> = {};
+    columns.forEach((column, index) => { raw[column] = (cells[index] || '').trim(); });
+    const number = (column: string, fallback?: number) => {
+      const value = raw[column]?.trim() || '';
+      if (!value && fallback !== undefined) return fallback;
+      return value ? Number(value.replaceAll(',', '')) : 0;
+    };
+    const featuredValue = (raw.featured || '').trim().toLowerCase();
+    const featured: unknown = !featuredValue || ['false', 'no', '0'].includes(featuredValue)
+      ? false
+      : ['true', 'yes', '1'].includes(featuredValue) ? true : raw.featured;
+    const images = (raw.images || '').split('|').map((image) => image.trim()).filter(Boolean);
+    const property: Record<string, unknown> = {
+      title: raw.title || '',
+      location: raw.location || '',
+      state: raw.state || '',
+      type: (raw.type || '').toLowerCase(),
+      status: (raw.status || '').toLowerCase(),
+      listingStatus: (raw.listingStatus || 'available').toLowerCase(),
+      price: number('price'),
+      bedrooms: number('bedrooms', 0),
+      bathrooms: number('bathrooms', 0),
+      parkingSpaces: number('parkingSpaces', 0),
+      areaSqm: number('areaSqm'),
+      image: raw.image || '',
+      images,
+      description: raw.description || '',
+      featured,
+    };
+    if (raw.priceLabel) property.priceLabel = raw.priceLabel;
+    if (raw.virtualTourUrl) property.virtualTourUrl = raw.virtualTourUrl;
+    return { lineNumber, property };
+  });
+}
+
+function displayValue(value: unknown) {
+  if (value === undefined || value === null || value === '') return '—';
+  if (typeof value === 'number' && !Number.isFinite(value)) return 'Invalid number';
+  return String(value);
+}
+
+function displayPrice(value: unknown) {
+  return typeof value === 'number' && Number.isFinite(value) ? `₦${value.toLocaleString('en-NG')}` : displayValue(value);
+}
+
+export default function AdminPropertyCsvImport({ onClose, onImported }: { onClose: () => void; onImported: (count: number) => void | Promise<void> }) {
+  const inputRef = useRef<HTMLInputElement>(null);
+  const [fileName, setFileName] = useState('');
+  const [rows, setRows] = useState<CsvRecord[]>([]);
+  const [results, setResults] = useState<ImportResult[] | null>(null);
+  const [isWorking, setIsWorking] = useState(false);
+  const [error, setError] = useState('');
+  const [message, setMessage] = useState('');
+
+  async function selectFile(file?: File) {
+    if (inputRef.current) inputRef.current.value = '';
+    setError('');
+    setMessage('');
+    setRows([]);
+    setResults(null);
+    setFileName(file?.name || '');
+    if (!file) return;
+    if (file.size > MAX_FILE_BYTES) {
+      setError('Choose a CSV file smaller than 1 MB.');
+      return;
+    }
+    if (!file.name.toLowerCase().endsWith('.csv') && file.type !== 'text/csv') {
+      setError('Choose a .csv file.');
+      return;
+    }
+
+    setIsWorking(true);
+    try {
+      const parsedRows = parseCsv(await file.text());
+      if (!parsedRows.length) throw new Error('The CSV does not contain any property rows.');
+      setRows(parsedRows);
+      const response = await fetch('/api/admin/properties/import', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ action: 'preview', rows: parsedRows }),
+      });
+      const data = await response.json();
+      if (!response.ok) throw new Error(data.error || 'Unable to validate this CSV.');
+      setResults(data.results as ImportResult[]);
+    } catch (cause) {
+      setError(cause instanceof Error ? cause.message : 'Unable to read this CSV file.');
+    } finally {
+      setIsWorking(false);
+    }
+  }
+
+  async function importProperties() {
+    if (!results || results.some((result) => !result.valid)) return;
+    const pendingRows = rows.filter((row) => {
+      const result = results.find((item) => item.lineNumber === row.lineNumber);
+      return result?.valid && !result.imported;
+    });
+    if (!pendingRows.length) return;
+
+    setIsWorking(true);
+    setError('');
+    setMessage('');
+    try {
+      const response = await fetch('/api/admin/properties/import', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ action: 'import', rows: pendingRows }),
+      });
+      const data = await response.json();
+      const returnedResults = data.results as ImportResult[] | undefined;
+      if (returnedResults) {
+        const returnedByLine = new Map(returnedResults.map((result) => [result.lineNumber, result]));
+        setResults((current) => current?.map((result) => returnedByLine.get(result.lineNumber) || result) || returnedResults);
+      }
+      if (!response.ok && response.status !== 422) throw new Error(data.error || 'Unable to import these properties.');
+      const importedCount = returnedResults?.filter((result) => result.imported).length || 0;
+      const failedCount = (data.results as ImportResult[] | undefined)?.filter((result) => result.valid && !result.imported).length || 0;
+      if (importedCount) await onImported(importedCount);
+      if (response.status === 422) {
+        setMessage('No properties were imported. Fix the rows marked below, then reselect the corrected CSV.');
+      } else if (failedCount) {
+        setMessage(`${importedCount} imported; ${failedCount} could not be saved. Retry the failed rows after checking the issue shown.`);
+      } else {
+        setMessage(`${importedCount} ${importedCount === 1 ? 'property' : 'properties'} imported successfully.`);
+      }
+    } catch (cause) {
+      setError(cause instanceof Error ? cause.message : 'Unable to import these properties.');
+    } finally {
+      setIsWorking(false);
+    }
+  }
+
+  const readyCount = results?.filter((result) => result.valid).length || 0;
+  const pendingCount = results?.filter((result) => result.valid && !result.imported).length || 0;
+  const hasInvalidRows = Boolean(results?.some((result) => !result.valid));
+
+  return <section className="mt-8 rounded-2xl border bg-card p-5 sm:p-7" aria-labelledby="csv-import-heading">
+    <div className="flex flex-wrap items-start justify-between gap-4">
+      <div><p className="text-sm font-semibold uppercase tracking-widest text-accent">Inventory tools</p><h2 id="csv-import-heading" className="mt-1 font-display text-2xl font-semibold">Import properties from CSV</h2><p className="mt-2 max-w-3xl text-sm leading-relaxed text-muted-foreground">Upload a CSV to validate each listing before saving. Imports are limited to 200 properties at a time; invalid files are not partially imported.</p></div>
+      <Button type="button" variant="outline" size="sm" onClick={onClose} aria-label="Close CSV import"><X data-icon="inline-start" /> Close</Button>
+    </div>
+
+    <div className="mt-5 flex flex-col gap-4 rounded-xl border bg-muted/30 p-4 sm:flex-row sm:items-end sm:justify-between">
+      <div className="min-w-0 flex-1"><label htmlFor="property-csv-file" className="text-sm font-medium">Choose a property CSV</label><Input ref={inputRef} id="property-csv-file" className="mt-2" type="file" accept=".csv,text/csv" disabled={isWorking} onChange={(event) => void selectFile(event.currentTarget.files?.[0])} /><p className="mt-2 text-sm leading-relaxed text-muted-foreground">Required: title, location, state, type, status, price, areaSqm, image, description. Types: land/house/apartment/commercial; status: for-sale/rent/lease. Use plain numbers for price and area; image must be an HTTPS URL or site path. Optional numbers default to 0; listingStatus defaults to available. featured accepts true/false or yes/no. Separate gallery image URLs with |.</p></div>
+      <a href="/property-import-template.csv" download className="inline-flex min-h-10 shrink-0 items-center justify-center gap-2 rounded-md border border-input bg-background px-4 py-2 text-sm font-medium text-foreground transition-colors hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2"><FileDown aria-hidden="true" size={16} /> Download CSV template</a>
+    </div>
+
+    {fileName && <p className="mt-4 truncate text-sm text-muted-foreground">Selected file: <span className="font-medium text-foreground">{fileName}</span></p>}
+    {error && <p className="mt-4 rounded-lg border border-destructive/30 bg-destructive/5 px-4 py-3 text-sm text-destructive" role="alert">{error}</p>}
+    {message && <p className={`mt-4 rounded-lg border px-4 py-3 text-sm ${hasInvalidRows || results?.some((result) => result.valid && !result.imported && result.errors.length) ? 'border-destructive/30 bg-destructive/5 text-destructive' : 'border-primary/20 bg-primary/5 text-primary'}`} role="status">{message}</p>}
+
+    {isWorking && !results && <p className="mt-5 flex items-center gap-2 text-sm text-muted-foreground" role="status"><LoaderCircle aria-hidden="true" size={16} className="animate-spin" /> Reading and validating CSV…</p>}
+
+    {rows.length > 0 && <>
+      <div className="mt-6 flex flex-col items-start gap-3 sm:flex-row sm:items-center sm:justify-between"><div><h3 className="font-semibold">Preview</h3><p className="mt-1 text-sm text-muted-foreground">{results ? `${readyCount} of ${rows.length} rows ready` : isWorking ? 'Validating rows…' : 'Preview could not be validated.'}{hasInvalidRows ? ' · Correct errors in the CSV and choose it again.' : ''}</p></div><Button type="button" disabled={isWorking || !results || hasInvalidRows || pendingCount === 0} onClick={() => void importProperties()}>{isWorking ? <><LoaderCircle data-icon="inline-start" className="animate-spin" /> Importing…</> : !results ? 'Preview unavailable' : pendingCount > 0 ? `Import ${pendingCount} ${pendingCount === 1 ? 'property' : 'properties'}` : 'Import complete'}</Button></div>
+      <div className="mt-4 overflow-x-auto rounded-lg border">
+        <table className="w-full min-w-[64rem] text-left text-sm">
+          <caption className="sr-only">CSV property import preview and validation results</caption>
+          <thead className="bg-muted/60 text-xs uppercase tracking-wide text-muted-foreground"><tr><th scope="col" className="px-3 py-3">CSV row</th><th scope="col" className="px-3 py-3">Title</th><th scope="col" className="px-3 py-3">Location</th><th scope="col" className="px-3 py-3">Type / status</th><th scope="col" className="px-3 py-3">Price</th><th scope="col" className="px-3 py-3">Result</th></tr></thead>
+          <tbody className="divide-y">
+            {rows.map((row, index) => {
+              const result = results?.find((item) => item.lineNumber === row.lineNumber);
+              const property = row.property;
+              const isImported = result?.imported;
+              const hasRowError = result && (!result.valid || result.errors.length > 0);
+              return <tr key={`${row.lineNumber}-${index}`} className={hasRowError ? 'bg-destructive/5 align-top' : 'align-top'}>
+                <td className="whitespace-nowrap px-3 py-3 text-muted-foreground">{row.lineNumber}</td>
+                <td className="max-w-64 px-3 py-3 font-medium">{displayValue(property.title)}</td>
+                <td className="max-w-56 px-3 py-3">{displayValue(property.location)}{property.state ? `, ${displayValue(property.state)}` : ''}</td>
+                <td className="whitespace-nowrap px-3 py-3 capitalize">{displayValue(property.type)} · {displayValue(property.status)}</td>
+                <td className="whitespace-nowrap px-3 py-3">{displayPrice(property.price)}{property.priceLabel ? ` ${displayValue(property.priceLabel)}` : ''}</td>
+                <td className="min-w-56 px-3 py-3">
+                  <span className={`inline-flex items-center gap-1.5 font-medium ${isImported ? 'text-primary' : hasRowError ? 'text-destructive' : 'text-muted-foreground'}`}>
+                    {isImported ? <CheckCircle2 aria-hidden="true" size={16} /> : hasRowError ? <AlertTriangle aria-hidden="true" size={16} /> : results ? <CheckCircle2 aria-hidden="true" size={16} /> : isWorking ? <LoaderCircle aria-hidden="true" size={16} className="animate-spin" /> : <AlertTriangle aria-hidden="true" size={16} />}
+                    {isImported ? 'Imported' : hasRowError ? result?.valid ? 'Save failed' : 'Needs correction' : results ? 'Ready' : isWorking ? 'Checking' : 'Preview unavailable'}
+                  </span>
+                  {result?.errors.map((rowError) => <p key={rowError} className="mt-1 max-w-72 text-xs leading-relaxed text-destructive">{rowError}</p>)}
+                </td>
+              </tr>;
+            })}
+          </tbody>
+        </table>
+      </div>
+    </>}
+  </section>;
+}
