@@ -161,7 +161,7 @@ export default function AdminProperties() {
     {(error || actionError) && <p role="alert" className="mt-5 rounded-lg border border-destructive/30 bg-destructive/5 px-4 py-3 text-sm text-destructive">{actionError || error?.message}</p>}
     {notice && <p role="status" className="mt-5 rounded-lg border border-primary/20 bg-primary/5 px-4 py-3 text-sm text-primary">{notice}</p>}
 
-    {csvImportOpen && <AdminPropertyCsvImport onClose={() => setCsvImportOpen(false)} onImported={async (count) => { setNotice(`${count} ${count === 1 ? "property" : "properties"} imported successfully.`); setActionError(""); await mutate(); }} />}
+    {csvImportOpen && <AdminPropertyCsvImport onClose={() => setCsvImportOpen(false)} onImported={async (count) => { setNotice(`${count} ${count === 1 ? "property" : "properties"} added or updated successfully.`); setActionError(""); await mutate(); }} />}
 
     {mode && <section className="mt-8 rounded-2xl border bg-card p-5 sm:p-7" aria-labelledby="property-form-heading"><div className="flex items-start justify-between gap-4"><div><p className="text-xs font-semibold uppercase tracking-widest text-muted-foreground">{mode === 'new' ? 'New listing' : 'Edit listing'}</p><h2 id="property-form-heading" className="mt-1 font-display text-2xl font-semibold">{mode === 'new' ? 'Add property details' : mode.title}</h2></div><Button type="button" variant="outline" onClick={() => setMode(null)}>Cancel</Button></div>
       <form className="mt-6 flex flex-col gap-5" onSubmit={saveProperty}>

@@ -6,7 +6,8 @@ import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 
 type CsvRecord = { lineNumber: number; property: Record<string, unknown> };
-type ImportResult = { lineNumber: number; valid: boolean; imported: boolean; errors: string[] };
+type ImportMode = 'skip' | 'update';
+type ImportResult = { lineNumber: number; valid: boolean; imported: boolean; errors: string[]; duplicate?: 'none' | 'existing' | 'ambiguous' | 'file'; matchId?: string; warning?: string; outcome?: 'added' | 'skipped' | 'updated' | 'failed' };
 type CsvLine = { cells: string[]; lineNumber: number };
 
 const CSV_COLUMNS = [
@@ -128,17 +129,18 @@ function parseCsv(text: string): CsvRecord[] {
       state: raw.state || '',
       type: (raw.type || '').toLowerCase(),
       status: (raw.status || '').toLowerCase(),
-      listingStatus: (raw.listingStatus || 'available').toLowerCase(),
       price: number('price'),
-      bedrooms: number('bedrooms', 0),
-      bathrooms: number('bathrooms', 0),
-      parkingSpaces: number('parkingSpaces', 0),
       areaSqm: number('areaSqm'),
       image: raw.image || '',
-      images,
       description: raw.description || '',
-      featured,
     };
+    // Blank optional values are omitted so updates preserve existing values.
+    if (raw.listingStatus) property.listingStatus = raw.listingStatus.toLowerCase();
+    for (const key of ['bedrooms', 'bathrooms', 'parkingSpaces']) {
+      if (raw[key]) property[key] = number(key);
+    }
+    if (raw.images) property.images = images;
+    if (raw.featured) property.featured = featured;
     if (raw.priceLabel) property.priceLabel = raw.priceLabel;
     if (raw.virtualTourUrl) property.virtualTourUrl = raw.virtualTourUrl;
     return { lineNumber, property };
@@ -163,12 +165,17 @@ export default function AdminPropertyCsvImport({ onClose, onImported }: { onClos
   const [isWorking, setIsWorking] = useState(false);
   const [error, setError] = useState('');
   const [message, setMessage] = useState('');
+  const [mode, setMode] = useState<ImportMode>('skip');
+  const [hasSubmitted, setHasSubmitted] = useState(false);
+  const terminal = (result: ImportResult) => result.outcome === 'added' || result.outcome === 'updated' || result.outcome === 'skipped';
 
   async function selectFile(file?: File) {
     if (inputRef.current) inputRef.current.value = '';
     setError('');
     setMessage('');
     setRows([]);
+    setMode('skip');
+    setHasSubmitted(false);
     setResults(null);
     setFileName(file?.name || '');
     if (!file) return;
@@ -205,7 +212,7 @@ export default function AdminPropertyCsvImport({ onClose, onImported }: { onClos
     if (!results || results.some((result) => !result.valid)) return;
     const pendingRows = rows.filter((row) => {
       const result = results.find((item) => item.lineNumber === row.lineNumber);
-      return result?.valid && !result.imported;
+      return result?.valid && !terminal(result);
     });
     if (!pendingRows.length) return;
 
@@ -216,24 +223,22 @@ export default function AdminPropertyCsvImport({ onClose, onImported }: { onClos
       const response = await fetch('/api/admin/properties/import', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ action: 'import', rows: pendingRows }),
+        body: JSON.stringify({ action: 'import', mode, rows: pendingRows.map(row => ({ ...row, expectedMatchId: results.find(result => result.lineNumber === row.lineNumber)?.matchId })) }),
       });
       const data = await response.json();
       const returnedResults = data.results as ImportResult[] | undefined;
       if (returnedResults) {
+        if (response.ok) setHasSubmitted(true);
         const returnedByLine = new Map(returnedResults.map((result) => [result.lineNumber, result]));
         setResults((current) => current?.map((result) => returnedByLine.get(result.lineNumber) || result) || returnedResults);
       }
       if (!response.ok && response.status !== 422) throw new Error(data.error || 'Unable to import these properties.');
-      const importedCount = returnedResults?.filter((result) => result.imported).length || 0;
-      const failedCount = (data.results as ImportResult[] | undefined)?.filter((result) => result.valid && !result.imported).length || 0;
+      const importedCount = (data.summary?.added || 0) + (data.summary?.updated || 0);
       if (importedCount) await onImported(importedCount);
       if (response.status === 422) {
-        setMessage('No properties were imported. Fix the rows marked below, then reselect the corrected CSV.');
-      } else if (failedCount) {
-        setMessage(`${importedCount} imported; ${failedCount} could not be saved. Retry the failed rows after checking the issue shown.`);
+        setMessage('No changes were saved. Correct invalid rows, then reselect the CSV.');
       } else {
-        setMessage(`${importedCount} ${importedCount === 1 ? 'property' : 'properties'} imported successfully.`);
+        setMessage(data.summary?.failed ? 'Some records could not be saved. Retry the failed rows or select the corrected CSV.' : 'Import complete.');
       }
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : 'Unable to import these properties.');
@@ -243,28 +248,40 @@ export default function AdminPropertyCsvImport({ onClose, onImported }: { onClos
   }
 
   const readyCount = results?.filter((result) => result.valid).length || 0;
-  const pendingCount = results?.filter((result) => result.valid && !result.imported).length || 0;
+  const pendingCount = results?.filter((result) => result.valid && !terminal(result)).length || 0;
+  const duplicateCount = results?.filter(result => result.duplicate && result.duplicate !== 'none').length || 0;
+  const counts = { added: 0, skipped: 0, updated: 0, failed: 0 };
+  for (const result of results || []) if (result.outcome) counts[result.outcome]++;
   const hasInvalidRows = Boolean(results?.some((result) => !result.valid));
 
   return <section className="mt-8 rounded-2xl border bg-card p-5 sm:p-7" aria-labelledby="csv-import-heading">
     <div className="flex flex-wrap items-start justify-between gap-4">
-      <div><p className="text-sm font-semibold uppercase tracking-widest text-accent">Inventory tools</p><h2 id="csv-import-heading" className="mt-1 font-display text-2xl font-semibold">Import properties from CSV</h2><p className="mt-2 max-w-3xl text-sm leading-relaxed text-muted-foreground">Upload a CSV to validate each listing before saving. Imports are limited to 200 properties at a time; invalid files are not partially imported.</p></div>
+      <div><p className="text-sm font-semibold uppercase tracking-widest text-accent">Inventory tools</p><h2 id="csv-import-heading" className="mt-1 font-display text-2xl font-semibold">Import properties from CSV</h2><p className="mt-2 max-w-3xl text-sm leading-relaxed text-muted-foreground">Upload a CSV to validate each listing before saving. Imports are limited to 200 properties at a time; invalid files are not partially imported. Existing records are never removed.</p></div>
       <Button type="button" variant="outline" size="sm" onClick={onClose} aria-label="Close CSV import"><X data-icon="inline-start" /> Close</Button>
     </div>
 
     <div className="mt-5 flex flex-col gap-4 rounded-xl border bg-muted/30 p-4 sm:flex-row sm:items-end sm:justify-between">
-      <div className="min-w-0 flex-1"><label htmlFor="property-csv-file" className="text-sm font-medium">Choose a property CSV</label><Input ref={inputRef} id="property-csv-file" className="mt-2" type="file" accept=".csv,text/csv" disabled={isWorking} onChange={(event) => void selectFile(event.currentTarget.files?.[0])} /><p className="mt-2 text-sm leading-relaxed text-muted-foreground">Required: title, location, state, type, status, price, areaSqm, image, description. Types: land/house/apartment/commercial; status: for-sale/rent/lease. Use plain numbers for price and area; image must be an HTTPS URL or site path. Optional numbers default to 0; listingStatus defaults to available. featured accepts true/false or yes/no. Separate gallery image URLs with |.</p></div>
+      <div className="min-w-0 flex-1"><label htmlFor="property-csv-file" className="text-sm font-medium">Choose a property CSV</label><Input ref={inputRef} id="property-csv-file" className="mt-2" type="file" accept=".csv,text/csv" disabled={isWorking} onChange={(event) => void selectFile(event.currentTarget.files?.[0])} /><p className="mt-2 text-sm leading-relaxed text-muted-foreground">Required: title, location, state, type, status, price, areaSqm, image, description. Types: land/house/apartment/commercial; status: for-sale/rent/lease. Use plain numbers for price and area; image must be an HTTPS URL or site path. For new listings, optional numbers default to 0 and listingStatus to available. Blank optional cells preserve existing values on update. featured accepts true/false or yes/no. Separate gallery image URLs with |.</p></div>
       <a href="/property-import-template.csv" download className="inline-flex min-h-10 shrink-0 items-center justify-center gap-2 rounded-md border border-input bg-background px-4 py-2 text-sm font-medium text-foreground transition-colors hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2"><FileDown aria-hidden="true" size={16} /> Download CSV template</a>
     </div>
 
+    <fieldset disabled={isWorking || hasSubmitted} className="mt-5 space-y-3 rounded-xl border p-4">
+      <legend className="px-1 text-sm font-semibold">Import mode</legend>
+      <label className="flex items-start gap-2 text-sm"><input type="radio" name="csv-mode" value="skip" checked={mode === 'skip'} onChange={() => setMode('skip')} className="mt-1" /><span><strong>Import new properties only — skip duplicates (default)</strong><br />Existing listings remain unchanged.</span></label>
+      <label className="flex items-start gap-2 text-sm"><input type="radio" name="csv-mode" value="update" checked={mode === 'update'} onChange={() => setMode('update')} className="mt-1" /><span><strong>Import new and update existing</strong><br />Update supplied CSV fields only on uniquely matched listings. Blank optional cells, listing IDs, ownership, verification and uploaded media are preserved.</span></label>
+      <p className="text-xs text-muted-foreground">Matches use title, location, state, property type and transaction type (ignoring case and extra spaces). Price may change. Repeated rows and ambiguous matches are always skipped.</p>
+    </fieldset>
     {fileName && <p className="mt-4 truncate text-sm text-muted-foreground">Selected file: <span className="font-medium text-foreground">{fileName}</span></p>}
     {error && <p className="mt-4 rounded-lg border border-destructive/30 bg-destructive/5 px-4 py-3 text-sm text-destructive" role="alert">{error}</p>}
     {message && <p className={`mt-4 rounded-lg border px-4 py-3 text-sm ${hasInvalidRows || results?.some((result) => result.valid && !result.imported && result.errors.length) ? 'border-destructive/30 bg-destructive/5 text-destructive' : 'border-primary/20 bg-primary/5 text-primary'}`} role="status">{message}</p>}
 
     {isWorking && !results && <p className="mt-5 flex items-center gap-2 text-sm text-muted-foreground" role="status"><LoaderCircle aria-hidden="true" size={16} className="animate-spin" /> Reading and validating CSV…</p>}
 
+    {hasSubmitted && <div className="mt-5 grid grid-cols-2 gap-3 sm:grid-cols-4" role="status" aria-label="Import summary">
+      {Object.entries(counts).map(([label, count]) => <div key={label} className="rounded-lg border p-3"><p className="text-sm capitalize text-muted-foreground">{label}</p><p className="mt-1 text-2xl font-semibold">{count}</p></div>)}
+    </div>}
     {rows.length > 0 && <>
-      <div className="mt-6 flex flex-col items-start gap-3 sm:flex-row sm:items-center sm:justify-between"><div><h3 className="font-semibold">Preview</h3><p className="mt-1 text-sm text-muted-foreground">{results ? `${readyCount} of ${rows.length} rows ready` : isWorking ? 'Validating rows…' : 'Preview could not be validated.'}{hasInvalidRows ? ' · Correct errors in the CSV and choose it again.' : ''}</p></div><Button type="button" disabled={isWorking || !results || hasInvalidRows || pendingCount === 0} onClick={() => void importProperties()}>{isWorking ? <><LoaderCircle data-icon="inline-start" className="animate-spin" /> Importing…</> : !results ? 'Preview unavailable' : pendingCount > 0 ? `Import ${pendingCount} ${pendingCount === 1 ? 'property' : 'properties'}` : 'Import complete'}</Button></div>
+      <div className="mt-6 flex flex-col items-start gap-3 sm:flex-row sm:items-center sm:justify-between"><div><h3 className="font-semibold">Preview</h3><p className="mt-1 text-sm text-muted-foreground">{results ? `${readyCount} of ${rows.length} rows valid · ${duplicateCount} duplicate warnings` : isWorking ? 'Validating rows…' : 'Preview could not be validated.'}{hasInvalidRows ? ' · Correct errors in the CSV and choose it again.' : ''}</p></div><Button type="button" disabled={isWorking || !results || hasInvalidRows || pendingCount === 0} onClick={() => void importProperties()}>{isWorking ? <><LoaderCircle data-icon="inline-start" className="animate-spin" /> Importing…</> : !results ? 'Preview unavailable' : pendingCount > 0 ? `Import ${pendingCount} ${pendingCount === 1 ? 'property' : 'properties'}` : 'Import complete'}</Button></div>
       <div className="mt-4 overflow-x-auto rounded-lg border">
         <table className="w-full min-w-[64rem] text-left text-sm">
           <caption className="sr-only">CSV property import preview and validation results</caption>
@@ -274,6 +291,8 @@ export default function AdminPropertyCsvImport({ onClose, onImported }: { onClos
               const result = results?.find((item) => item.lineNumber === row.lineNumber);
               const property = row.property;
               const isImported = result?.imported;
+              const duplicate = result?.duplicate && result.duplicate !== 'none';
+              const disposition = result?.outcome === 'added' ? 'Added' : result?.outcome === 'updated' ? 'Updated' : result?.outcome === 'skipped' ? 'Skipped' : result?.outcome === 'failed' ? 'Save failed' : duplicate ? (result?.duplicate === 'existing' && mode === 'update' ? 'Duplicate — will update' : 'Duplicate — will skip') : 'Ready';
               const hasRowError = result && (!result.valid || result.errors.length > 0);
               return <tr key={`${row.lineNumber}-${index}`} className={hasRowError ? 'bg-destructive/5 align-top' : 'align-top'}>
                 <td className="whitespace-nowrap px-3 py-3 text-muted-foreground">{row.lineNumber}</td>
@@ -282,10 +301,11 @@ export default function AdminPropertyCsvImport({ onClose, onImported }: { onClos
                 <td className="whitespace-nowrap px-3 py-3 capitalize">{displayValue(property.type)} · {displayValue(property.status)}</td>
                 <td className="whitespace-nowrap px-3 py-3">{displayPrice(property.price)}{property.priceLabel ? ` ${displayValue(property.priceLabel)}` : ''}</td>
                 <td className="min-w-56 px-3 py-3">
-                  <span className={`inline-flex items-center gap-1.5 font-medium ${isImported ? 'text-primary' : hasRowError ? 'text-destructive' : 'text-muted-foreground'}`}>
-                    {isImported ? <CheckCircle2 aria-hidden="true" size={16} /> : hasRowError ? <AlertTriangle aria-hidden="true" size={16} /> : results ? <CheckCircle2 aria-hidden="true" size={16} /> : isWorking ? <LoaderCircle aria-hidden="true" size={16} className="animate-spin" /> : <AlertTriangle aria-hidden="true" size={16} />}
-                    {isImported ? 'Imported' : hasRowError ? result?.valid ? 'Save failed' : 'Needs correction' : results ? 'Ready' : isWorking ? 'Checking' : 'Preview unavailable'}
+                  <span className={`inline-flex items-center gap-1.5 font-medium ${isImported ? 'text-primary' : hasRowError ? 'text-destructive' : duplicate ? 'text-amber-700' : 'text-muted-foreground'}`}>
+                    {isImported ? <CheckCircle2 aria-hidden="true" size={16} /> : hasRowError || duplicate ? <AlertTriangle aria-hidden="true" size={16} /> : results ? <CheckCircle2 aria-hidden="true" size={16} /> : isWorking ? <LoaderCircle aria-hidden="true" size={16} className="animate-spin" /> : <AlertTriangle aria-hidden="true" size={16} />}
+                    {hasRowError ? result?.valid ? 'Save failed' : 'Needs correction' : results ? disposition : isWorking ? 'Checking' : 'Preview unavailable'}
                   </span>
+                  {result?.warning && <p className="mt-1 max-w-72 text-xs leading-relaxed text-amber-700">{result.warning}</p>}
                   {result?.errors.map((rowError) => <p key={rowError} className="mt-1 max-w-72 text-xs leading-relaxed text-destructive">{rowError}</p>)}
                 </td>
               </tr>;
