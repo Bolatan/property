@@ -3,10 +3,11 @@
 import { useMemo, useState, type FormEvent } from 'react';
 import Link from 'next/link';
 import useSWR from 'swr';
-import { ArrowLeft, Check, Pencil, Plus, Search, Trash2 } from 'lucide-react';
+import { ArrowLeft, Check, Pencil, Plus, Search, Trash2, Upload } from 'lucide-react';
 import SiteHeader from '@/components/site-header';
 import SiteFooter from '@/components/site-footer';
 import AdminPropertyMedia from '@/components/admin-property-media';
+import AdminPropertyCsvImport from '@/components/admin-property-csv-import';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import type { Property } from '@/lib/property-types';
@@ -33,6 +34,7 @@ function Field({ label, id, children }: { label: string; id: string; children: R
 export default function AdminProperties() {
   const { data: properties = [], error, isLoading, mutate } = useSWR<ManagedProperty[]>('/api/admin/properties', fetchProperties);
   const [mode, setMode] = useState<PropertyFormMode>(null);
+  const [csvImportOpen, setCsvImportOpen] = useState(false);
   const [query, setQuery] = useState('');
   const [status, setStatus] = useState('all');
   const [busy, setBusy] = useState(false);
@@ -115,12 +117,14 @@ export default function AdminProperties() {
   }
 
   function startEditing(property: ManagedProperty) {
+    setCsvImportOpen(false);
     setNotice('');
     setActionError('');
     setMode(property);
   }
 
   function startCreating() {
+    setCsvImportOpen(false);
     setNotice('');
     setActionError('');
     setMode('new');
@@ -134,10 +138,12 @@ export default function AdminProperties() {
 
   return <div className="min-h-screen bg-muted/30"><SiteHeader /><main className="mx-auto max-w-7xl px-4 pb-20 pt-28 sm:px-6 lg:px-8">
     <Link href="/admin" className="inline-flex items-center gap-2 text-sm font-medium text-muted-foreground hover:text-foreground"><ArrowLeft aria-hidden="true" size={16} /> Back to administration</Link>
-    <div className="mt-6 flex flex-col gap-5 sm:flex-row sm:items-end sm:justify-between"><div><p className="text-sm font-semibold uppercase tracking-widest text-accent">Administration / Inventory</p><h1 className="mt-2 font-display text-4xl font-semibold">Property inventory</h1><p className="mt-2 max-w-2xl text-muted-foreground">Create and maintain the listings shown across the platform.</p></div><Button onClick={startCreating}><Plus data-icon="inline-start" /> Add property</Button></div>
+    <div className="mt-6 flex flex-col gap-5 sm:flex-row sm:items-end sm:justify-between"><div><p className="text-sm font-semibold uppercase tracking-widest text-accent">Administration / Inventory</p><h1 className="mt-2 font-display text-4xl font-semibold">Property inventory</h1><p className="mt-2 max-w-2xl text-muted-foreground">Create and maintain the listings shown across the platform.</p></div><div className="flex flex-wrap gap-2"><Button variant="outline" onClick={() => { setMode(null); setCsvImportOpen(true); }}><Upload data-icon="inline-start" /> Import CSV</Button><Button onClick={startCreating}><Plus data-icon="inline-start" /> Add property</Button></div></div>
 
     {(error || actionError) && <p role="alert" className="mt-5 rounded-lg border border-destructive/30 bg-destructive/5 px-4 py-3 text-sm text-destructive">{actionError || error?.message}</p>}
     {notice && <p role="status" className="mt-5 rounded-lg border border-primary/20 bg-primary/5 px-4 py-3 text-sm text-primary">{notice}</p>}
+
+    {csvImportOpen && <AdminPropertyCsvImport onClose={() => setCsvImportOpen(false)} onImported={async (count) => { setNotice(`${count} ${count === 1 ? 'property' : 'properties'} imported successfully.`); setActionError(''); await mutate(); }} />}
 
     {mode && <section className="mt-8 rounded-2xl border bg-card p-5 sm:p-7" aria-labelledby="property-form-heading"><div className="flex items-start justify-between gap-4"><div><p className="text-xs font-semibold uppercase tracking-widest text-muted-foreground">{mode === 'new' ? 'New listing' : 'Edit listing'}</p><h2 id="property-form-heading" className="mt-1 font-display text-2xl font-semibold">{mode === 'new' ? 'Add property details' : mode.title}</h2></div><Button type="button" variant="outline" onClick={() => setMode(null)}>Cancel</Button></div>
       <form className="mt-6 flex flex-col gap-5" onSubmit={saveProperty}>
