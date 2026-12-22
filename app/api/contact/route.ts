@@ -1,7 +1,9 @@
 import { NextRequest, NextResponse } from 'next/server';
+import { ObjectId } from 'mongodb';
+import { forwardLeadToCrm } from '@/lib/crm-webhook';
 import { Inquiries } from '@/lib/models';
 import { emailConfigured, escapeHtml, sendMail } from '@/lib/mailer';
-import { forwardLeadToCrm } from '@/lib/crm-webhook';
+import { syncInquiryToCrm } from '@/lib/crm-lead-sync';
 
 export const dynamic = 'force-dynamic';
 
@@ -81,26 +83,28 @@ export async function POST(request: NextRequest) {
     ownerId: null,
     createdAt: new Date().toISOString(),
     status: 'new' as const,
+    crmSyncPending: true,
   };
 
   let saved = false;
   let emailed = false;
+  let crmSaved = false;
+  const submissionId = new ObjectId();
 
   try {
-    const inserted = await (await Inquiries()).insertOne(record);
+    const inserted = await (await Inquiries()).insertOne({ ...record, _id: submissionId });
     saved = true;
-    await forwardLeadToCrm({
-      platform_lead_id: inserted.insertedId.toString(),
-      name: record.name,
-      email: record.email,
-      phone: record.phone,
-      message: record.message,
-      source: 'website',
-      form_id: 'site-contact',
-    });
+    crmSaved = await syncInquiryToCrm(inserted.insertedId, record);
   } catch (error) {
     console.error('Contact message could not be saved', error);
   }
+
+  // If local storage was unavailable, still attempt the same submission ID via CRM.
+  if (!saved) crmSaved = await forwardLeadToCrm({
+    platform_lead_id: submissionId.toString(), source: 'website', form_id: 'site-contact',
+    name: record.name, email: record.email, phone: record.phone, message: record.message,
+    created_time: record.createdAt,
+  });
 
   const recipient = (process.env.CONTACT_TO || '').trim() || (process.env.SMTP_USER || '').trim();
   if (emailConfigured() && recipient) {
@@ -118,6 +122,6 @@ export async function POST(request: NextRequest) {
     }
   }
 
-  if (!saved && !emailed) return jsonError('We could not send your message right now. Please try again shortly.', 503);
+  if (!saved && !emailed && !crmSaved) return jsonError('We could not send your message right now. Please try again shortly.', 503);
   return NextResponse.json({ ok: true }, { status: 201 });
 }

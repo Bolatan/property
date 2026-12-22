@@ -1,3 +1,4 @@
+import { listingChanged, syncPropertyListing, deleteSyncedProperty } from '@/lib/crm-property-sync';
 import { ObjectId } from 'mongodb';
 import { NextRequest, NextResponse } from 'next/server';
 import { AuditEvents, Properties } from '@/lib/models';
@@ -39,8 +40,9 @@ export async function PATCH(request: NextRequest, { params }: { params: { id: st
     const { properties, property, filter } = await resolveProperty(params.id);
     if (!property || !filter) return NextResponse.json({ error: 'Property not found.' }, { status: 404 });
     validation.property.listingId = property.listingId || params.id;
-    const update = await properties.updateOne(filter, { $set: validation.property });
+    const update = await properties.updateOne({_id:property._id}, { $set: {...validation.property,crmListingPending:true}, $inc:listingChanged });
     if (!update.matchedCount) return NextResponse.json({ error: 'Property not found.' }, { status: 404 });
+    await syncPropertyListing(property._id);
     await writeAudit(result.auth!.user.id, 'property.updated', property.listingId || params.id, { title: validation.property.title });
     return NextResponse.json({ ok: true });
   } catch (error) {
@@ -55,11 +57,11 @@ export async function DELETE(request: NextRequest, { params }: { params: { id: s
   try {
     const { properties, property, filter } = await resolveProperty(params.id);
     if (!property || !filter) return NextResponse.json({ error: 'Property not found.' }, { status: 404 });
-    const deleted = await properties.deleteOne(filter);
-    if (!deleted.deletedCount) return NextResponse.json({ error: 'Property not found.' }, { status: 404 });
+    const deleted = await deleteSyncedProperty(property._id);
+    if (!deleted) return NextResponse.json({ error: 'Property not found.' }, { status: 404 });
     const targetId = property.listingId || params.id;
     try {
-      await deletePropertyMediaAssets(targetId, property.media || []);
+      await deletePropertyMediaAssets(targetId, deleted.media || []);
     } catch (mediaCleanupError) {
       console.error('Deleted property media cleanup failed', mediaCleanupError);
     }

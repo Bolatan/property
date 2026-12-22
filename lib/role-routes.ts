@@ -1,3 +1,4 @@
+import { listingCreated, listingChanged, syncPropertyListing } from './crm-property-sync';
 import { Router, type Request, type Response, type NextFunction } from 'express';
 import { createHash, createHmac, randomBytes, randomUUID, scryptSync, timingSafeEqual } from 'crypto';
 import { Inquiries, Properties, Users, type PropertyDoc, type UserDoc } from './models';
@@ -277,7 +278,8 @@ router.post('/api/listings', requireRoles('owner', 'agent', 'developer'), async 
     const requiredStrings = ['title', 'location', 'state', 'description', 'image'];
     if (requiredStrings.some((key) => typeof body[key] !== 'string' || !body[key].trim()) || !['land', 'house', 'apartment', 'commercial'].includes(body.type) || !['for-sale', 'rent', 'lease'].includes(body.status) || !Number.isFinite(body.price) || body.price <= 0 || !Number.isFinite(body.areaSqm) || body.areaSqm <= 0) { res.status(400).json({ error: 'Complete listing details with a valid type, transaction, price and area.' }); return; }
     const listing: PropertyDoc = { listingId: randomUUID(), ownerId: session.id, title: body.title.trim().slice(0, 160), location: body.location.trim().slice(0, 160), state: body.state.trim().slice(0, 80), type: body.type, status: body.status, price: body.price, priceLabel: typeof body.priceLabel === 'string' ? body.priceLabel.slice(0, 40) : undefined, bedrooms: Number.isInteger(body.bedrooms) && body.bedrooms >= 0 ? body.bedrooms : 0, bathrooms: Number.isInteger(body.bathrooms) && body.bathrooms >= 0 ? body.bathrooms : 0, areaSqm: body.areaSqm, image: body.image.trim().slice(0, 1000), description: body.description.trim().slice(0, 4000), featured: false, verified: false, verificationStatus: 'pending' };
-    await (await Properties()).insertOne(listing);
+    const inserted = await (await Properties()).insertOne({...listing,...listingCreated});
+    await syncPropertyListing(inserted.insertedId);
     res.status(201).json({ ok: true, listingId: listing.listingId, verificationStatus: 'pending' });
   } catch (error) { console.error('Listing submission failed', error); res.status(500).json({ error: 'Unable to submit listing.' }); }
 });
@@ -286,8 +288,11 @@ router.patch('/api/admin/listings/:listingId/verification', requireRoles('admin'
   const status = req.body?.status;
   if (!['verified', 'rejected'].includes(status)) { res.status(400).json({ error: 'Status must be verified or rejected.' }); return; }
   try {
-    const result = await (await Properties()).updateOne({ listingId: req.params.listingId }, { $set: { verificationStatus: status, verified: status === 'verified', verifiedAt: new Date().toISOString() } });
-    if (!result.matchedCount) { res.status(404).json({ error: 'Listing not found.' }); return; }
+    const properties = await Properties();
+    const row = await properties.findOne({listingId:req.params.listingId});
+    const result = row && await properties.updateOne({_id:row._id}, { $set: { verificationStatus: status, verified: status === 'verified', verifiedAt: new Date().toISOString(), crmListingPending:true }, $inc:listingChanged });
+    if (!row || !result || !result.matchedCount) { res.status(404).json({ error: 'Listing not found.' }); return; }
+    await syncPropertyListing(row._id);
     res.json({ ok: true, status });
   } catch (error) { console.error('Listing verification failed', error); res.status(500).json({ error: 'Unable to update verification.' }); }
 });

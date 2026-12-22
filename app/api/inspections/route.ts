@@ -3,7 +3,7 @@ import { NextRequest, NextResponse } from 'next/server';
 import { Inspections, Properties, Users } from '@/lib/models';
 import { getAuthenticatedUser } from '@/lib/next-auth';
 import { emailConfigured, sendMail } from '@/lib/mailer';
-import { forwardLeadToCrm } from '@/lib/crm-webhook';
+import { syncInspectionToCrm } from '@/lib/crm-lead-sync';
 
 export const dynamic = 'force-dynamic';
 const emailPattern = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
@@ -43,21 +43,10 @@ export async function POST(request: NextRequest) {
       requesterId: auth?.user.id, requesterName: name.trim().slice(0, 120),
       requesterEmail: email.trim().toLowerCase().slice(0, 320), requesterPhone: phone.trim().slice(0, 50),
       ownerId, preferredAt: date.toISOString(), message: typeof message === 'string' ? message.trim().slice(0, 1000) : '',
-      status: 'requested' as const, createdAt: now, updatedAt: now,
+      status: 'requested' as const, createdAt: now, updatedAt: now, crmSyncPending: true,
     };
     await (await Inspections()).insertOne(inspection);
-    await forwardLeadToCrm({
-      platform_lead_id: inspection.id,
-      name: inspection.requesterName,
-      email: inspection.requesterEmail,
-      phone: inspection.requesterPhone,
-      message: `${inspection.message || 'Inspection requested'}\n\nProperty: ${inspection.propertyTitle}\nPreferred time: ${inspection.preferredAt}`,
-      source: 'website',
-      form_id: 'inspection-request',
-      property_id: inspection.propertyId,
-      property_title: inspection.propertyTitle,
-      preferred_at: inspection.preferredAt,
-    });
+    await syncInspectionToCrm(inspection);
     const responsibleParty = ownerId ? await (await Users()).findOne({ id: ownerId }) : null;
     await sendNotice(responsibleParty?.email, `Inspection requested: ${property.title}`, `${inspection.requesterName} requested an inspection for ${property.title}. Preferred time: ${date.toLocaleString()}. Sign in to manage inspection requests.`);
     return NextResponse.json({ ok: true, inspectionId: inspection.id, status: inspection.status }, { status: 201 });
