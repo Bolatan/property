@@ -1,4 +1,5 @@
 import { randomUUID } from 'crypto';
+import { PROPERTY_UPLOAD_PLACEHOLDER } from './property-upload-placeholder';
 import type { PropertyDoc } from './models';
 
 const propertyTypes = ['land', 'house', 'apartment', 'commercial'] as const;
@@ -39,6 +40,7 @@ export function validateAdminProperty(value: unknown): { property?: PropertyDoc;
     if (typeof number !== 'number' || !Number.isInteger(number) || number < 0 || number > 1000) return { error: `Enter a valid ${key}.` };
   }
   if (!safeMediaPath(value.image)) return { error: 'Use an HTTPS image URL or a site-relative image path.' };
+  if (value.image.trim() === PROPERTY_UPLOAD_PLACEHOLDER && value.listingStatus !== 'draft') return { error: 'Choose a real cover image before publishing this draft.' };
   const images = value.images === undefined ? [] : value.images;
   if (!Array.isArray(images) || images.length > 12 || images.some((image) => !safeMediaPath(image))) return { error: 'Gallery images must be HTTPS URLs or site-relative image paths (up to 12).' };
   if (typeof value.featured !== 'boolean') return { error: 'Choose whether this listing is featured.' };
