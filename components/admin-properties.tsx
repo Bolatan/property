@@ -118,6 +118,8 @@ export default function AdminProperties() {
     const form = new FormData(event.currentTarget);
     const numberValue = (key: string) => Number(form.get(key) || 0);
     const images = String(form.get('images') || '').split('\n').map((image) => image.trim()).filter(Boolean);
+    const tour = String(form.get('virtualTourUrl') || '').trim();
+    const currentTour = mode !== 'new' && typeof mode.virtualTourUrl === 'string' ? mode.virtualTourUrl.trim() : '';
     const payload: PropertyPayload = {
       title: String(form.get('title') || '').trim(),
       location: String(form.get('location') || '').trim(),
@@ -135,7 +137,7 @@ export default function AdminProperties() {
       image: coverUrl.trim(),
       images,
       featured: form.get('featured') === 'on',
-      virtualTourUrl: mode === 'new' ? undefined : mode.virtualTourUrl,
+      ...(tour !== currentTour ? { virtualTourUrl: tour } : {}),
     };
     const originalMode = mode;
     const photos = [...selectedPhotos];
@@ -292,6 +294,7 @@ export default function AdminProperties() {
           <Field label="Gallery image URLs (one per line, optional)" id="images"><textarea id="images" name="images" rows={3} maxLength={12000} value={galleryUrls} onChange={event => setGalleryUrls(event.target.value)} className="rounded-md border border-input bg-background px-3 py-2 text-sm leading-relaxed" /></Field>
           {uploadProgress && <p role="status" className="text-sm text-primary">{uploadProgress}</p>}
         </section>
+        <Field label="Virtual tour URL (optional)" id="virtualTourUrl"><Input id="virtualTourUrl" name="virtualTourUrl" maxLength={1000} defaultValue={mode !== 'new' && typeof mode.virtualTourUrl === 'string' ? mode.virtualTourUrl : ''} placeholder="https://… or /tours/property" /></Field>
         <Field label="Description" id="description"><textarea id="description" name="description" required maxLength={4000} rows={5} defaultValue={mode === 'new' ? '' : mode.description} className="rounded-md border border-input bg-background px-3 py-2 text-sm leading-relaxed" /></Field>
 
         <label className="flex w-fit items-center gap-3 text-sm font-medium"><input type="checkbox" name="featured" defaultChecked={mode !== 'new' && mode.featured} className="size-4 accent-primary" /> Feature this property</label>
