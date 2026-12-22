@@ -8,7 +8,8 @@
     "start": "next start",
     "start:api": "tsx server.ts",
     "lint": "next lint",
-    "typecheck": "tsc --noEmit"
+    "typecheck": "tsc --noEmit",
+    "test:csv-import": "tsx --test tests/property-csv-duplicates.test.mjs"
   },
   "dependencies": {
     "@hookform/resolvers": "^3.9.0",
