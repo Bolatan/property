@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useMemo, useState, type FormEvent } from 'react';
+import { useEffect, useMemo, useRef, useState, type FormEvent } from 'react';
 import Link from 'next/link';
 import useSWR from 'swr';
 import { ArrowLeft, Check, Pencil, Plus, Search, Trash2, Upload, X } from 'lucide-react';
@@ -55,6 +55,20 @@ function SelectedPhoto({ file, index, cover, onCover, onRemove, disabled }: { fi
 export default function AdminProperties() {
   const { data: properties = [], error, isLoading, mutate } = useSWR<ManagedProperty[]>('/api/admin/properties', fetchProperties);
   const [mode, setMode] = useState<PropertyFormMode>(null);
+  const editFormRef = useRef<HTMLElement>(null);
+  const [editScrollRequest, setEditScrollRequest] = useState(0);
+
+  // Run after the editor is mounted. Only explicit Edit clicks trigger this,
+  // not background refreshes or media uploads while the administrator is editing.
+  useEffect(() => {
+    if (!editScrollRequest || !editFormRef.current) return;
+    const editor = editFormRef.current;
+    editor.focus({ preventScroll: true });
+    editor.scrollIntoView({
+      behavior: window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth',
+      block: 'start',
+    });
+  }, [editScrollRequest]);
   const [csvImportOpen, setCsvImportOpen] = useState(false);
   const [query, setQuery] = useState('');
   const [status, setStatus] = useState('all');
@@ -236,6 +250,7 @@ export default function AdminProperties() {
     setActionError('');
     setSelectedPhotos([]); setCoverFile(null); setCoverUrl(property.image); setGalleryUrls((property.images || []).join('\n'));
     setMode(property);
+    setEditScrollRequest(request => request + 1);
   }
 
   function startCreating() {
@@ -268,7 +283,7 @@ export default function AdminProperties() {
 
     {csvImportOpen && <AdminPropertyCsvImport onClose={() => setCsvImportOpen(false)} onImported={async (count) => { setNotice(`${count} ${count === 1 ? "property" : "properties"} added or updated successfully.`); setActionError(""); await mutate(); }} />}
 
-    {mode && <section className="mt-8 rounded-2xl border bg-card p-5 sm:p-7" aria-labelledby="property-form-heading"><div className="flex items-start justify-between gap-4"><div><p className="text-xs font-semibold uppercase tracking-widest text-muted-foreground">{mode === 'new' ? 'New listing' : 'Edit listing'}</p><h2 id="property-form-heading" className="mt-1 font-display text-2xl font-semibold">{mode === 'new' ? 'Add property details' : mode.title}</h2></div><Button type="button" variant="outline" disabled={busy || mediaBusy} onClick={() => setMode(null)}>Cancel</Button></div>
+    {mode && <section ref={editFormRef} tabIndex={-1} className="mt-8 scroll-mt-24 rounded-2xl border bg-card p-5 sm:p-7" aria-labelledby="property-form-heading"><div className="flex items-start justify-between gap-4"><div><p className="text-xs font-semibold uppercase tracking-widest text-muted-foreground">{mode === 'new' ? 'New listing' : 'Edit listing'}</p><h2 id="property-form-heading" className="mt-1 font-display text-2xl font-semibold">{mode === 'new' ? 'Add property details' : mode.title}</h2></div><Button type="button" variant="outline" disabled={busy || mediaBusy} onClick={() => setMode(null)}>Cancel</Button></div>
       <form key={mode === 'new' ? 'new' : mode._id} className="mt-6 flex flex-col gap-5" onSubmit={saveProperty}>
         <fieldset disabled={busy || mediaBusy} className="flex min-w-0 flex-col gap-5">
         <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
