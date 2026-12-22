@@ -1,8 +1,9 @@
 'use client';
 
 import Link from 'next/link';
+import Image from 'next/image';
 import { useEffect, useRef, useState } from 'react';
-import { Building2, ChevronDown, Menu, Phone, UserCircle, X } from 'lucide-react';
+import { ChevronDown, Menu, Phone, UserCircle, X } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 
 const aboutSublinks = [
@@ -44,7 +45,9 @@ export default function SiteHeader() {
   return (
     <header className={`fixed inset-x-0 top-0 z-50 text-foreground transition-all duration-300 ${scrolled ? 'bg-background/95 shadow-sm backdrop-blur border-b border-border' : 'bg-background/60 backdrop-blur'}`}>
       <div className="mx-auto flex h-16 max-w-7xl items-center justify-between px-4 sm:px-6 lg:px-8">
-        <Link href="/" className="flex items-center gap-2 font-semibold"><span className={`flex h-9 w-9 items-center justify-center rounded-lg ${scrolled ? 'bg-primary text-primary-foreground' : 'bg-primary/10 text-primary'}`}><Building2 className="h-5 w-5" /></span><span className="font-display text-lg">OiK Investment</span></Link>
+        <Link href="/" className="flex shrink-0 items-center rounded-sm bg-white px-1" aria-label="OiK Investment Limited home">
+          <Image src="/oik-logo.jpg" alt="OiK Investment Limited" width={800} height={408} className="h-12 w-auto object-contain sm:h-14" priority />
+        </Link>
         <nav aria-label="Main navigation" className="hidden items-center gap-5 xl:flex">
           {links.map((link) => <Link key={link.href} href={link.href} className="text-sm font-medium text-foreground transition hover:text-accent">{link.label}</Link>)}
           <div
