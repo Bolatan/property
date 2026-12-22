@@ -45,7 +45,12 @@ export function validateAdminProperty(value: unknown): { property?: PropertyDoc;
   if (!Array.isArray(images) || images.length > 12 || images.some((image) => !safeMediaPath(image))) return { error: 'Gallery images must be HTTPS URLs or site-relative image paths (up to 12).' };
   if (typeof value.featured !== 'boolean') return { error: 'Choose whether this listing is featured.' };
   if (value.priceLabel !== undefined && (typeof value.priceLabel !== 'string' || value.priceLabel.length > 40)) return { error: 'Price label must be 40 characters or fewer.' };
-  if (value.virtualTourUrl !== undefined && (typeof value.virtualTourUrl !== 'string' || value.virtualTourUrl.length > 1000 || (value.virtualTourUrl && !safeMediaPath(value.virtualTourUrl)))) return { error: 'Use an HTTPS URL or site-relative path for the virtual tour.' };
+  // Legacy MongoDB records may store an absent optional tour as null.
+  // Omitted means "leave unchanged"; explicit null/blank means "remove".
+  const rawTour = value.virtualTourUrl;
+  if (rawTour !== undefined && rawTour !== null && typeof rawTour !== 'string') return { error: 'Use an HTTPS URL or site-relative path for the virtual tour.' };
+  const virtualTourUrl = rawTour === undefined ? undefined : typeof rawTour === 'string' ? rawTour.trim() : '';
+  if (virtualTourUrl && !safeMediaPath(virtualTourUrl)) return { error: 'Use an HTTPS URL or site-relative path for the virtual tour.' };
 
   return {
     property: {
@@ -64,7 +69,7 @@ export function validateAdminProperty(value: unknown): { property?: PropertyDoc;
       areaSqm: value.areaSqm,
       image: value.image.trim(),
       images: images as string[],
-      virtualTourUrl: typeof value.virtualTourUrl === 'string' ? value.virtualTourUrl.trim() : undefined,
+      ...(virtualTourUrl !== undefined ? { virtualTourUrl } : {}),
       description: String(value.description).trim(),
       featured: value.featured,
       verified: true,

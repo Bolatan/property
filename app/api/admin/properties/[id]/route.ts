@@ -40,7 +40,12 @@ export async function PATCH(request: NextRequest, { params }: { params: { id: st
     const { properties, property, filter } = await resolveProperty(params.id);
     if (!property || !filter) return NextResponse.json({ error: 'Property not found.' }, { status: 404 });
     validation.property.listingId = property.listingId || params.id;
-    const update = await properties.updateOne({_id:property._id}, { $set: {...validation.property,crmListingPending:true}, $inc:listingChanged });
+    const { virtualTourUrl, ...fields } = validation.property;
+    const update = await properties.updateOne({_id:property._id}, {
+      $set: { ...fields, ...(virtualTourUrl ? { virtualTourUrl } : {}), crmListingPending: true },
+      ...(virtualTourUrl === '' ? { $unset: { virtualTourUrl: '' } } : {}),
+      $inc: listingChanged,
+    });
     if (!update.matchedCount) return NextResponse.json({ error: 'Property not found.' }, { status: 404 });
     await syncPropertyListing(property._id);
     await writeAudit(result.auth!.user.id, 'property.updated', property.listingId || params.id, { title: validation.property.title });
