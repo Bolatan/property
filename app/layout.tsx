@@ -14,6 +14,14 @@ const poppins = Poppins({
 
 export const metadata: Metadata = {
   title: 'OiK Investment Limited — Real Estate Investment & Development in Nigeria',
+  applicationName: 'OiK Investment Limited',
+  icons: {
+    icon: [
+      { url: '/favicon.ico', sizes: 'any' },
+      { url: '/favicon-32.png', sizes: '32x32', type: 'image/png' },
+    ],
+    apple: [{ url: '/apple-touch-icon.png', sizes: '180x180', type: 'image/png' }],
+  },
   description:
     'Buy land, homes and investment property across Nigeria with a trusted partner. Transparent, secure and profitable real estate — plus advisory and education through OiK Academy.',
 };

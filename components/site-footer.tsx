@@ -1,5 +1,6 @@
 import Link from 'next/link';
-import { Building2, Mail, MapPin, Phone } from 'lucide-react';
+import Image from 'next/image';
+import { Mail, MapPin, Phone } from 'lucide-react';
 
 export default function SiteFooter() {
   return (
@@ -7,7 +8,9 @@ export default function SiteFooter() {
       <div className="mx-auto max-w-7xl px-4 py-16 sm:px-6 lg:px-8">
         <div className="grid gap-12 sm:grid-cols-2 lg:grid-cols-4">
           <div>
-            <div className="flex items-center gap-2"><span className="flex h-9 w-9 items-center justify-center rounded-lg bg-white/10"><Building2 className="h-5 w-5" /></span><span className="font-display text-xl">OiK Investment Limited</span></div>
+            <Link href="/" className="inline-flex max-w-full rounded-md bg-white p-2" aria-label="OiK Investment Limited home">
+              <Image src="/oik-logo.jpg" alt="OiK Investment Limited" width={800} height={408} className="h-auto w-full max-w-[220px] object-contain" />
+            </Link>
             <p className="mt-4 max-w-sm text-sm leading-relaxed text-primary-foreground/70">A trusted partner on your journey to land ownership, home acquisition, wealth creation and real estate development — across Nigeria and beyond.</p>
           </div>
           <div>
