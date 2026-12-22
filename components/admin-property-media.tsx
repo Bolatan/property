@@ -2,102 +2,56 @@
 
 /* eslint-disable @next/next/no-img-element */
 
-import { useState, type ChangeEvent } from 'react';
+import { useEffect, useState, type ChangeEvent } from 'react';
 import { ImagePlus, LoaderCircle, Star, Trash2, Upload, Video } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import type { PropertyMedia } from '@/lib/property-types';
 
-const CHUNK_BYTES = 2 * 1024 * 1024;
-const MAX_IMAGE_BYTES = 20 * 1024 * 1024;
-const MAX_VIDEO_BYTES = 200 * 1024 * 1024;
-const MAX_PROPERTY_BYTES = 500 * 1024 * 1024;
-const ACCEPTED_TYPES = 'image/jpeg,image/png,image/webp,image/avif,video/mp4,video/webm,video/quicktime';
+import { ACCEPTED_TYPES, readMediaResponse as readResponse, uploadPropertyMedia, validateMediaFiles } from '@/lib/property-media-client';
 
 type AdminPropertyMediaProps = {
   propertyId: string;
   initialMedia: PropertyMedia[];
   initialCoverUrl: string;
   onUpdated: () => Promise<void>;
+  disabled?: boolean;
+  onBusyChange?: (busy: boolean) => void;
 };
-
-async function readResponse(response: Response) {
-  const data = await response.json().catch(() => ({}));
-  if (!response.ok) throw new Error(data.error || 'Unable to complete this media action.');
-  return data;
-}
 
 function formatBytes(size: number) {
   return size >= 1024 * 1024 ? `${(size / (1024 * 1024)).toFixed(1)} MB` : `${Math.max(1, Math.round(size / 1024))} KB`;
 }
 
-export default function AdminPropertyMedia({ propertyId, initialMedia, initialCoverUrl, onUpdated }: AdminPropertyMediaProps) {
+export default function AdminPropertyMedia({ propertyId, initialMedia, initialCoverUrl, onUpdated, disabled = false, onBusyChange }: AdminPropertyMediaProps) {
   const [media, setMedia] = useState(initialMedia);
   const [coverUrl, setCoverUrl] = useState(initialCoverUrl);
   const [busy, setBusy] = useState(false);
   const [progress, setProgress] = useState('');
   const [notice, setNotice] = useState('');
   const [error, setError] = useState('');
-  const usedBytes = media.reduce((total, item) => total + item.size, 0);
-
-  async function uploadFile(file: File) {
-    const mediaType = file.type.startsWith('image/') ? 'image' : file.type.startsWith('video/') ? 'video' : null;
-    if (!mediaType || !ACCEPTED_TYPES.split(',').includes(file.type)) throw new Error(`${file.name} is not a supported image or video.`);
-    const sizeLimit = mediaType === 'image' ? MAX_IMAGE_BYTES : MAX_VIDEO_BYTES;
-    if (file.size <= 0 || file.size > sizeLimit) throw new Error(`${file.name} exceeds the ${sizeLimit / (1024 * 1024)} MB per-file limit.`);
-    if (usedBytes + file.size > MAX_PROPERTY_BYTES) throw new Error('This upload would exceed the 500 MB media limit for this property.');
-
-    const initialized = await readResponse(await fetch(`/api/admin/properties/${encodeURIComponent(propertyId)}/media`, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ name: file.name, contentType: file.type, size: file.size }),
-    }));
-    const uploadId: string = initialized.uploadId;
-    const chunkCount: number = initialized.chunkCount;
-    try {
-      for (let index = 0; index < chunkCount; index += 1) {
-        const start = index * CHUNK_BYTES;
-        const chunk = file.slice(start, Math.min(start + CHUNK_BYTES, file.size));
-        await readResponse(await fetch(`/api/admin/properties/${encodeURIComponent(propertyId)}/media/uploads/${encodeURIComponent(uploadId)}/chunks/${index}`, {
-          method: 'PUT',
-          headers: { 'Content-Type': 'application/octet-stream' },
-          body: chunk,
-        }));
-        setProgress(`Uploading ${file.name} · ${Math.round(((index + 1) / chunkCount) * 100)}%`);
-      }
-      const completeUrl = `/api/admin/properties/${encodeURIComponent(propertyId)}/media/uploads/${encodeURIComponent(uploadId)}/complete`;
-      try {
-        const completed = await readResponse(await fetch(completeUrl, { method: 'POST' }));
-        return completed.media as PropertyMedia;
-      } catch (finalizeError) {
-        await new Promise((resolve) => window.setTimeout(resolve, 300));
-        const retry = await fetch(completeUrl, { method: 'POST' });
-        if (retry.ok) return (await retry.json()).media as PropertyMedia;
-        throw finalizeError;
-      }
-    } catch (uploadError) {
-      await fetch(`/api/admin/properties/${encodeURIComponent(propertyId)}/media/uploads/${encodeURIComponent(uploadId)}`, { method: 'DELETE' }).catch(() => undefined);
-      throw uploadError;
-    }
-  }
+  useEffect(() => { setMedia(initialMedia); }, [initialMedia]);
+  useEffect(() => { setCoverUrl(initialCoverUrl); }, [initialCoverUrl]);
+  function changeBusy(value: boolean) { setBusy(value); onBusyChange?.(value); }
 
   async function handleFiles(event: ChangeEvent<HTMLInputElement>) {
     const input = event.currentTarget;
     const files = Array.from(input.files || []);
     input.value = '';
     if (!files.length) return;
-    if (media.length + files.length > 30) {
-      setError('A property can have up to 30 uploaded media files.');
+    if (disabled || busy) return;
+    try { validateMediaFiles(files, media); } catch (cause) {
+      setError(cause instanceof Error ? cause.message : 'Invalid file selection.');
       return;
     }
 
-    setBusy(true);
+    changeBusy(true);
     setNotice('');
     setError('');
     const completed: PropertyMedia[] = [];
     try {
       for (const file of files) {
         setProgress(`Preparing ${file.name}`);
-        completed.push(await uploadFile(file));
+        completed.push(await uploadPropertyMedia(propertyId, file, setProgress));
       }
       setMedia((current) => [...current, ...completed]);
       setNotice(`${completed.length} file${completed.length === 1 ? '' : 's'} uploaded.`);
@@ -107,13 +61,13 @@ export default function AdminPropertyMedia({ propertyId, initialMedia, initialCo
       setError(uploadError instanceof Error ? uploadError.message : 'Unable to upload this file.');
       if (completed.length) await onUpdated();
     } finally {
-      setBusy(false);
+      changeBusy(false);
       setProgress('');
     }
   }
 
   async function setCover(item: PropertyMedia) {
-    setBusy(true);
+    changeBusy(true);
     setNotice('');
     setError('');
     try {
@@ -124,13 +78,13 @@ export default function AdminPropertyMedia({ propertyId, initialMedia, initialCo
     } catch (actionError) {
       setError(actionError instanceof Error ? actionError.message : 'Unable to update the cover image.');
     } finally {
-      setBusy(false);
+      changeBusy(false);
     }
   }
 
   async function removeMedia(item: PropertyMedia) {
     if (!window.confirm(`Remove “${item.name}” from this property?`)) return;
-    setBusy(true);
+    changeBusy(true);
     setNotice('');
     setError('');
     try {
@@ -142,7 +96,7 @@ export default function AdminPropertyMedia({ propertyId, initialMedia, initialCo
     } catch (actionError) {
       setError(actionError instanceof Error ? actionError.message : 'Unable to remove this media file.');
     } finally {
-      setBusy(false);
+      changeBusy(false);
     }
   }
 
@@ -154,7 +108,7 @@ export default function AdminPropertyMedia({ propertyId, initialMedia, initialCo
         <p className="mt-1 max-w-2xl text-sm leading-relaxed text-muted-foreground">Upload directly from your device. Images can be up to 20 MB and videos up to 200 MB each; each property has a 500 MB total limit.</p>
       </div>
       <label htmlFor={`property-media-${propertyId}`} className="inline-flex min-h-10 cursor-pointer items-center justify-center gap-2 rounded-md bg-primary px-4 py-2 text-sm font-medium text-primary-foreground hover:bg-primary/90 focus-within:ring-2 focus-within:ring-ring focus-within:ring-offset-2">
-        <input id={`property-media-${propertyId}`} type="file" accept={ACCEPTED_TYPES} multiple disabled={busy} onChange={handleFiles} className="sr-only" aria-describedby={`property-media-help-${propertyId}`} />
+        <input id={`property-media-${propertyId}`} type="file" accept={ACCEPTED_TYPES} multiple disabled={busy || disabled} onChange={handleFiles} className="sr-only" aria-describedby={`property-media-help-${propertyId}`} />
         {busy ? <LoaderCircle aria-hidden="true" className="size-4 animate-spin" /> : <Upload aria-hidden="true" className="size-4" />}
         {busy ? 'Working…' : 'Choose files'}
       </label>
@@ -169,8 +123,8 @@ export default function AdminPropertyMedia({ propertyId, initialMedia, initialCo
       <div className="flex items-center justify-between gap-3 p-3">
         <div className="min-w-0"><p className="truncate text-sm font-medium" title={item.name}>{item.name}</p><p className="mt-1 text-xs text-muted-foreground">{item.type === 'image' ? 'Photo' : 'Video'} · {formatBytes(item.size)}</p></div>
         <div className="flex shrink-0 items-center gap-1">
-          {item.type === 'image' && item.url !== coverUrl && <Button type="button" size="icon" variant="ghost" disabled={busy} aria-label={`Set ${item.name} as cover`} onClick={() => setCover(item)}><ImagePlus className="size-4" /></Button>}
-          <Button type="button" size="icon" variant="ghost" disabled={busy} aria-label={`Remove ${item.name}`} onClick={() => removeMedia(item)}><Trash2 className="size-4" /></Button>
+          {item.type === 'image' && item.url !== coverUrl && <Button type="button" size="icon" variant="ghost" disabled={busy || disabled} aria-label={`Set ${item.name} as cover`} onClick={() => setCover(item)}><ImagePlus className="size-4" /></Button>}
+          <Button type="button" size="icon" variant="ghost" disabled={busy || disabled} aria-label={`Remove ${item.name}`} onClick={() => removeMedia(item)}><Trash2 className="size-4" /></Button>
         </div>
       </div>
     </article>)}</div> : <div className="mt-5 rounded-xl border border-dashed p-8 text-center"><Video aria-hidden="true" className="mx-auto size-5 text-muted-foreground" /><p className="mt-2 text-sm font-medium">No uploaded media yet</p><p className="mt-1 text-sm text-muted-foreground">Add photos or a video walkthrough to enrich this listing.</p></div>}

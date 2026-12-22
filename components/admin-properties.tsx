@@ -1,16 +1,18 @@
 'use client';
 
-import { useMemo, useState, type FormEvent } from 'react';
+import { useEffect, useMemo, useState, type FormEvent } from 'react';
 import Link from 'next/link';
 import useSWR from 'swr';
-import { ArrowLeft, Check, Pencil, Plus, Search, Trash2, Upload } from 'lucide-react';
+import { ArrowLeft, Check, Pencil, Plus, Search, Trash2, Upload, X } from 'lucide-react';
 import SiteHeader from '@/components/site-header';
 import SiteFooter from '@/components/site-footer';
 import AdminPropertyMedia from '@/components/admin-property-media';
 import AdminPropertyCsvImport from '@/components/admin-property-csv-import';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
-import type { Property } from '@/lib/property-types';
+import { IMAGE_TYPES, uploadPropertyMedia, validateMediaFiles } from '@/lib/property-media-client';
+import { PROPERTY_UPLOAD_PLACEHOLDER } from '@/lib/property-upload-placeholder';
+import type { Property, PropertyMedia } from '@/lib/property-types';
 
  type ManagedProperty = Omit<Property, '_id'> & { _id: string };
  type PropertyFormMode = ManagedProperty | 'new' | null;
@@ -31,6 +33,25 @@ function Field({ label, id, children }: { label: string; id: string; children: R
   return <label htmlFor={id} className="flex flex-col gap-2 text-sm font-medium text-foreground">{label}{children}</label>;
 }
 
+function SelectedPhoto({ file, index, cover, onCover, onRemove, disabled }: { file: File; index: number; cover: boolean; onCover: () => void; onRemove: () => void; disabled: boolean }) {
+  const [url, setUrl] = useState('');
+  useEffect(() => {
+    const objectUrl = URL.createObjectURL(file);
+    setUrl(objectUrl);
+    return () => URL.revokeObjectURL(objectUrl);
+  }, [file]);
+  return <div className="overflow-hidden rounded-lg border bg-card">
+    {url && <img src={url} alt={file.name} className="aspect-[4/3] w-full object-cover" />}
+    <div className="space-y-2 p-2">
+      <p className="truncate text-xs font-medium" title={file.name}>{file.name}</p>
+      <div className="flex items-center justify-between gap-2">
+        <label className="flex items-center gap-1 text-xs"><input type="radio" name="device-cover" checked={cover} onChange={onCover} disabled={disabled} /> Use as cover</label>
+        <Button type="button" variant="ghost" size="icon" disabled={disabled} onClick={onRemove} aria-label={`Remove selected photo ${index + 1}`}><X size={16}/></Button>
+      </div>
+    </div>
+  </div>;
+}
+
 export default function AdminProperties() {
   const { data: properties = [], error, isLoading, mutate } = useSWR<ManagedProperty[]>('/api/admin/properties', fetchProperties);
   const [mode, setMode] = useState<PropertyFormMode>(null);
@@ -38,6 +59,12 @@ export default function AdminProperties() {
   const [query, setQuery] = useState('');
   const [status, setStatus] = useState('all');
   const [busy, setBusy] = useState(false);
+  const [mediaBusy, setMediaBusy] = useState(false);
+  const [selectedPhotos, setSelectedPhotos] = useState<File[]>([]);
+  const [coverFile, setCoverFile] = useState<File | null>(null);
+  const [coverUrl, setCoverUrl] = useState('');
+  const [galleryUrls, setGalleryUrls] = useState('');
+  const [uploadProgress, setUploadProgress] = useState('');
   const [notice, setNotice] = useState('');
   const [actionError, setActionError] = useState('');
 
@@ -68,9 +95,26 @@ export default function AdminProperties() {
     finally { setBusy(false); }
   }
 
+  function selectPhotos(files: File[]) {
+    if (!files.length) return;
+    const next = [...selectedPhotos, ...files].filter((file, index, all) => all.findIndex(other => other.name === file.name && other.size === file.size && other.lastModified === file.lastModified) === index);
+    try {
+      validateMediaFiles(next, mode && mode !== 'new' ? mode.media || [] : [], true);
+      setSelectedPhotos(next);
+      if (!coverFile && (!coverUrl || coverUrl === PROPERTY_UPLOAD_PLACEHOLDER)) setCoverFile(next[0] || null);
+      setActionError('');
+    } catch (error) { setActionError(error instanceof Error ? error.message : 'Invalid image selection.'); }
+  }
+
+  function removeSelectedPhoto(file: File) {
+    const next = selectedPhotos.filter(item => item !== file);
+    setSelectedPhotos(next);
+    if (coverFile === file) setCoverFile(!coverUrl || coverUrl === PROPERTY_UPLOAD_PLACEHOLDER ? next[0] || null : null);
+  }
+
   async function saveProperty(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    if (!mode) return;
+    if (!mode || busy || mediaBusy) return;
     const form = new FormData(event.currentTarget);
     const numberValue = (key: string) => Number(form.get(key) || 0);
     const images = String(form.get('images') || '').split('\n').map((image) => image.trim()).filter(Boolean);
@@ -88,30 +132,80 @@ export default function AdminProperties() {
       bathrooms: numberValue('bathrooms'),
       parkingSpaces: numberValue('parkingSpaces'),
       areaSqm: numberValue('areaSqm'),
-      image: String(form.get('image') || '').trim(),
+      image: coverUrl.trim(),
       images,
       featured: form.get('featured') === 'on',
+      virtualTourUrl: mode === 'new' ? undefined : mode.virtualTourUrl,
     };
+    const originalMode = mode;
+    const photos = [...selectedPhotos];
+    const chosenCover = coverFile || ((!payload.image || payload.image === PROPERTY_UPLOAD_PLACEHOLDER) ? photos[0] : undefined);
+    if (!payload.image && !chosenCover) { setActionError('Choose a cover image from your device or enter an image URL.'); return; }
+    if (payload.image === PROPERTY_UPLOAD_PLACEHOLDER && !chosenCover && payload.listingStatus !== 'draft') {
+      setActionError('Choose a real cover image before publishing this draft.'); return;
+    }
     setBusy(true);
     setNotice('');
     setActionError('');
-    try {
-      const isNew = mode === 'new';
-      const endpoint = isNew ? '/api/admin/properties' : `/api/admin/properties/${encodeURIComponent(mode.listingId || mode._id)}`;
-      const response = await fetch(endpoint, {
-        method: isNew ? 'POST' : 'PATCH',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(payload),
-      });
+    let savedDraft: ManagedProperty | null = null;
+    let propertyId = originalMode === 'new' ? '' : originalMode.listingId || originalMode._id;
+    const uploaded: PropertyMedia[] = [];
+    let remaining = photos;
+    async function save(endpoint: string, method: 'POST' | 'PATCH', body: PropertyPayload) {
+      const response = await fetch(endpoint, { method, headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
       const data = await response.json();
       if (!response.ok) throw new Error(data.error || 'Unable to save this property.');
+      return data;
+    }
+    try {
+      validateMediaFiles(photos, originalMode === 'new' ? [] : originalMode.media || [], true);
+      if (originalMode === 'new' && photos.length) {
+        // The existing upload API needs a listing ID. Create an unpublished draft
+        // first, then attach photos and apply the intended listing status.
+        const data = await save('/api/admin/properties', 'POST', { ...payload, image: chosenCover ? PROPERTY_UPLOAD_PLACEHOLDER : payload.image, listingStatus: 'draft' });
+        savedDraft = data.property as ManagedProperty;
+        propertyId = savedDraft.listingId || savedDraft._id;
+      }
+      for (const file of photos) {
+        setUploadProgress('Preparing ' + file.name);
+        const item = await uploadPropertyMedia(propertyId, file, setUploadProgress);
+        uploaded.push(item);
+        remaining = remaining.filter(entry => entry !== file);
+        setSelectedPhotos(remaining);
+        if (file === chosenCover) {
+          payload.image = item.url;
+          setCoverUrl(item.url);
+          setCoverFile(null);
+        }
+      }
+      setUploadProgress('Saving property details…');
+      if (propertyId) {
+        await save('/api/admin/properties/' + encodeURIComponent(propertyId), 'PATCH', payload);
+      } else {
+        await save('/api/admin/properties', 'POST', payload);
+      }
       setMode(null);
-      setNotice(isNew ? 'Property created.' : 'Property updated.');
-      await mutate();
+      setSelectedPhotos([]);
+      setCoverFile(null);
+      setNotice(originalMode === 'new' ? 'Property created.' : 'Property updated.');
+      await mutate().catch(() => undefined);
     } catch (saveError) {
-      setActionError(saveError instanceof Error ? saveError.message : 'Unable to save this property.');
+      setSelectedPhotos(remaining);
+      const message = saveError instanceof Error ? saveError.message : 'Unable to save this property.';
+      if (savedDraft) {
+        // Retain the draft and successful photos; retry only remaining files.
+        setMode({ ...savedDraft, media: uploaded });
+        if (!payload.image || payload.image === PROPERTY_UPLOAD_PLACEHOLDER) setCoverUrl('');
+        if (remaining.length && !coverFile && !payload.image) setCoverFile(remaining[0]);
+        setActionError(message + ' The listing has been saved as a draft. Retry the remaining uploads and choose its final status when ready.');
+      } else {
+        if (uploaded.length && originalMode !== 'new') setMode({ ...originalMode, media: [...(originalMode.media || []), ...uploaded] });
+        setActionError(message + (uploaded.length ? ' Uploaded photos were retained; retry the remaining files.' : ''));
+      }
+      if (savedDraft || uploaded.length) await mutate().catch(() => undefined);
     } finally {
       setBusy(false);
+      setUploadProgress('');
     }
   }
 
@@ -138,6 +232,7 @@ export default function AdminProperties() {
     setCsvImportOpen(false);
     setNotice('');
     setActionError('');
+    setSelectedPhotos([]); setCoverFile(null); setCoverUrl(property.image); setGalleryUrls((property.images || []).join('\n'));
     setMode(property);
   }
 
@@ -145,26 +240,35 @@ export default function AdminProperties() {
     setCsvImportOpen(false);
     setNotice('');
     setActionError('');
+    setSelectedPhotos([]); setCoverFile(null); setCoverUrl(''); setGalleryUrls('');
     setMode('new');
   }
 
   async function refreshSelectedProperty(propertyId: string) {
     const refreshed = await mutate();
     const selected = refreshed?.find((property) => (property.listingId || property._id) === propertyId);
-    if (selected) setMode(selected);
+    if (selected) {
+      // Refresh the URL fields if a media action changed the persisted cover/gallery.
+      if (mode && mode !== 'new') {
+        if (selected.image !== mode.image) { setCoverUrl(selected.image); setCoverFile(null); }
+        if (JSON.stringify(selected.images || []) !== JSON.stringify(mode.images || [])) setGalleryUrls((selected.images || []).join('\n'));
+      }
+      setMode(selected);
+    }
   }
 
   return <div className="min-h-screen bg-muted/30"><SiteHeader /><main className="mx-auto max-w-7xl px-4 pb-20 pt-28 sm:px-6 lg:px-8">
     <Link href="/admin" className="inline-flex items-center gap-2 text-sm font-medium text-muted-foreground hover:text-foreground"><ArrowLeft aria-hidden="true" size={16} /> Back to administration</Link>
-    <div className="mt-6 flex flex-col gap-5 sm:flex-row sm:items-end sm:justify-between"><div><p className="text-sm font-semibold uppercase tracking-widest text-accent">Administration / Inventory</p><h1 className="mt-2 font-display text-4xl font-semibold">Property inventory</h1><p className="mt-2 max-w-2xl text-muted-foreground">Create and maintain the listings shown across the platform.</p></div><div className="flex flex-wrap gap-2"><Button variant="outline" disabled={busy} onClick={syncCrmListings}>Sync to CRM</Button><Button variant="outline" disabled={busy} onClick={() => { setMode(null); setCsvImportOpen(true); setNotice(""); setActionError(""); }}><Upload data-icon="inline-start" /> Import CSV</Button><Button disabled={busy} onClick={startCreating}><Plus data-icon="inline-start" /> Add property</Button></div></div>
+    <div className="mt-6 flex flex-col gap-5 sm:flex-row sm:items-end sm:justify-between"><div><p className="text-sm font-semibold uppercase tracking-widest text-accent">Administration / Inventory</p><h1 className="mt-2 font-display text-4xl font-semibold">Property inventory</h1><p className="mt-2 max-w-2xl text-muted-foreground">Create and maintain the listings shown across the platform.</p></div><div className="flex flex-wrap gap-2"><Button variant="outline" disabled={busy || mediaBusy} onClick={syncCrmListings}>Sync to CRM</Button><Button variant="outline" disabled={busy || mediaBusy} onClick={() => { setMode(null); setSelectedPhotos([]); setCoverFile(null); setCsvImportOpen(true); setNotice(""); setActionError(""); }}><Upload data-icon="inline-start" /> Import CSV</Button><Button disabled={busy || mediaBusy} onClick={startCreating}><Plus data-icon="inline-start" /> Add property</Button></div></div>
 
     {(error || actionError) && <p role="alert" className="mt-5 rounded-lg border border-destructive/30 bg-destructive/5 px-4 py-3 text-sm text-destructive">{actionError || error?.message}</p>}
     {notice && <p role="status" className="mt-5 rounded-lg border border-primary/20 bg-primary/5 px-4 py-3 text-sm text-primary">{notice}</p>}
 
     {csvImportOpen && <AdminPropertyCsvImport onClose={() => setCsvImportOpen(false)} onImported={async (count) => { setNotice(`${count} ${count === 1 ? "property" : "properties"} added or updated successfully.`); setActionError(""); await mutate(); }} />}
 
-    {mode && <section className="mt-8 rounded-2xl border bg-card p-5 sm:p-7" aria-labelledby="property-form-heading"><div className="flex items-start justify-between gap-4"><div><p className="text-xs font-semibold uppercase tracking-widest text-muted-foreground">{mode === 'new' ? 'New listing' : 'Edit listing'}</p><h2 id="property-form-heading" className="mt-1 font-display text-2xl font-semibold">{mode === 'new' ? 'Add property details' : mode.title}</h2></div><Button type="button" variant="outline" onClick={() => setMode(null)}>Cancel</Button></div>
-      <form className="mt-6 flex flex-col gap-5" onSubmit={saveProperty}>
+    {mode && <section className="mt-8 rounded-2xl border bg-card p-5 sm:p-7" aria-labelledby="property-form-heading"><div className="flex items-start justify-between gap-4"><div><p className="text-xs font-semibold uppercase tracking-widest text-muted-foreground">{mode === 'new' ? 'New listing' : 'Edit listing'}</p><h2 id="property-form-heading" className="mt-1 font-display text-2xl font-semibold">{mode === 'new' ? 'Add property details' : mode.title}</h2></div><Button type="button" variant="outline" disabled={busy || mediaBusy} onClick={() => setMode(null)}>Cancel</Button></div>
+      <form key={mode === 'new' ? 'new' : mode._id} className="mt-6 flex flex-col gap-5" onSubmit={saveProperty}>
+        <fieldset disabled={busy || mediaBusy} className="flex min-w-0 flex-col gap-5">
         <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
           <Field label="Property title" id="title"><Input id="title" name="title" required maxLength={160} defaultValue={mode === 'new' ? '' : mode.title} placeholder="e.g. Three-bedroom family home" /></Field>
           <Field label="Location" id="location"><Input id="location" name="location" required maxLength={160} defaultValue={mode === 'new' ? '' : mode.location} placeholder="Neighborhood or city" /></Field>
@@ -179,18 +283,26 @@ export default function AdminProperties() {
           <Field label="Bathrooms" id="bathrooms"><Input id="bathrooms" name="bathrooms" type="number" min="0" max="1000" step="1" defaultValue={mode === 'new' ? 0 : mode.bathrooms} /></Field>
           <Field label="Parking spaces" id="parkingSpaces"><Input id="parkingSpaces" name="parkingSpaces" type="number" min="0" max="1000" step="1" defaultValue={mode === 'new' ? 0 : mode.parkingSpaces || 0} /></Field>
         </div>
-        <Field label="Primary image URL or site path" id="image"><Input id="image" name="image" required maxLength={1000} defaultValue={mode === 'new' ? '' : mode.image} placeholder="https://… or /images/property.jpg" /></Field>
-        <Field label="Gallery image URLs (one per line, optional)" id="images"><textarea id="images" name="images" rows={3} maxLength={12000} defaultValue={mode === 'new' ? '' : (mode.images || []).join('\n')} className="rounded-md border border-input bg-background px-3 py-2 text-sm leading-relaxed" /></Field>
+        <section className="space-y-4 rounded-xl border p-4" aria-labelledby="device-photo-heading">
+          <div><h3 id="device-photo-heading" className="font-semibold">Property images</h3><p className="mt-1 text-sm text-muted-foreground">Choose multiple photos from your device, or supply an image URL. JPEG, PNG, WebP and AVIF, up to 20 MB per photo.</p></div>
+          <Input type="file" id="device-photos" aria-label="Choose property images from device" accept={IMAGE_TYPES} multiple onChange={event => { selectPhotos(Array.from(event.currentTarget.files || [])); event.currentTarget.value = ''; }} />
+          {selectedPhotos.length > 0 && <div className="grid grid-cols-2 gap-3 md:grid-cols-3">{selectedPhotos.map((file, index) => <SelectedPhoto key={file.name + file.size + file.lastModified} file={file} index={index} cover={coverFile === file} onCover={() => setCoverFile(file)} onRemove={() => removeSelectedPhoto(file)} disabled={busy || mediaBusy} />)}</div>}
+          <Field label="Primary image URL or site path (optional when selecting a cover photo)" id="image"><Input id="image" name="image" maxLength={1000} value={coverUrl === PROPERTY_UPLOAD_PLACEHOLDER ? '' : coverUrl} onChange={event => { setCoverUrl(event.target.value); if (event.target.value.trim()) setCoverFile(null); }} placeholder="https://… or /images/property.jpg" /></Field>
+          {coverUrl && coverFile && <Button type="button" variant="outline" size="sm" onClick={() => setCoverFile(null)}>Keep current URL as cover</Button>}
+          <Field label="Gallery image URLs (one per line, optional)" id="images"><textarea id="images" name="images" rows={3} maxLength={12000} value={galleryUrls} onChange={event => setGalleryUrls(event.target.value)} className="rounded-md border border-input bg-background px-3 py-2 text-sm leading-relaxed" /></Field>
+          {uploadProgress && <p role="status" className="text-sm text-primary">{uploadProgress}</p>}
+        </section>
         <Field label="Description" id="description"><textarea id="description" name="description" required maxLength={4000} rows={5} defaultValue={mode === 'new' ? '' : mode.description} className="rounded-md border border-input bg-background px-3 py-2 text-sm leading-relaxed" /></Field>
-        {mode === 'new' && <p className="text-sm leading-relaxed text-muted-foreground">Save this listing first. Photo and video uploads are available when you edit it.</p>}
+
         <label className="flex w-fit items-center gap-3 text-sm font-medium"><input type="checkbox" name="featured" defaultChecked={mode !== 'new' && mode.featured} className="size-4 accent-primary" /> Feature this property</label>
-        <div className="flex flex-wrap gap-3"><Button type="submit" disabled={busy}><Check data-icon="inline-start" />{busy ? 'Saving…' : mode === 'new' ? 'Create property' : 'Save changes'}</Button><Button type="button" variant="outline" disabled={busy} onClick={() => setMode(null)}>Cancel</Button></div>
+        <div className="flex flex-wrap gap-3"><Button type="submit" disabled={busy || mediaBusy}><Check data-icon="inline-start" />{busy ? 'Saving…' : mode === 'new' ? 'Create property' : 'Save changes'}</Button><Button type="button" variant="outline" disabled={busy || mediaBusy} onClick={() => setMode(null)}>Cancel</Button></div>
+        </fieldset>
       </form>
-      {mode !== 'new' && <AdminPropertyMedia key={mode._id} propertyId={mode.listingId || mode._id} initialMedia={mode.media || []} initialCoverUrl={mode.image} onUpdated={() => refreshSelectedProperty(mode.listingId || mode._id)} />}
+      {mode !== 'new' && <AdminPropertyMedia key={mode._id} propertyId={mode.listingId || mode._id} initialMedia={mode.media || []} initialCoverUrl={mode.image} disabled={busy} onBusyChange={setMediaBusy} onUpdated={() => refreshSelectedProperty(mode.listingId || mode._id)} />}
     </section>}
 
     <section className="mt-8" aria-labelledby="inventory-heading"><div className="flex flex-col gap-4 border-b pb-5 md:flex-row md:items-end md:justify-between"><div><h2 id="inventory-heading" className="font-display text-2xl font-semibold">Listings <span className="font-sans text-base font-normal text-muted-foreground">{visibleProperties.length}</span></h2><p className="mt-1 text-sm text-muted-foreground">Search by title, location, state, or listing ID.</p></div><div className="flex flex-col gap-3 sm:flex-row"><label className="relative"><span className="sr-only">Search properties</span><Search aria-hidden="true" size={16} className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-muted-foreground" /><Input value={query} onChange={(event) => setQuery(event.target.value)} placeholder="Search inventory" className="pl-9 sm:w-64" /></label><label><span className="sr-only">Filter by listing status</span><select value={status} onChange={(event) => setStatus(event.target.value)} className="h-10 w-full rounded-md border border-input bg-background px-3 text-sm sm:w-48"><option value="all">All statuses</option><option value="available">Available</option><option value="pending">Pending</option><option value="draft">Draft</option><option value="sold">Sold</option><option value="rented">Rented</option><option value="withdrawn">Withdrawn</option><option value="suspended">Suspended</option></select></label></div></div>
-      {isLoading && !error ? <p className="py-12 text-center text-sm text-muted-foreground">Loading property inventory…</p> : visibleProperties.length === 0 ? <div className="py-16 text-center"><p className="font-medium">No properties found</p><p className="mt-1 text-sm text-muted-foreground">Try a different search or add a listing.</p></div> : <div className="mt-4 flex flex-col divide-y">{visibleProperties.map((property) => <article key={property._id} className="flex flex-col gap-4 py-5 sm:flex-row sm:items-center"><img src={property.image} alt="" className="h-28 w-full rounded-lg border bg-muted object-cover sm:w-40" /><div className="min-w-0 flex-1"><div className="flex flex-wrap items-center gap-2"><h3 className="truncate font-semibold">{property.title}</h3><span className="rounded-full bg-muted px-2.5 py-1 text-xs font-medium capitalize">{property.listingStatus || 'pending'}</span>{property.featured && <span className="rounded-full bg-primary/10 px-2.5 py-1 text-xs font-medium text-primary">Featured</span>}</div><p className="mt-1 text-sm text-muted-foreground">{property.location}, {property.state} · {property.type} · {property.status}</p><p className="mt-2 font-semibold">{formatPrice(property.price)}{property.priceLabel ? ` ${property.priceLabel}` : ''}<span className="ml-3 text-sm font-normal text-muted-foreground">{property.areaSqm.toLocaleString()} m²</span></p><p className="mt-1 truncate text-xs text-muted-foreground">ID: {property.listingId || property._id}</p></div><div className="flex shrink-0 gap-2"><Button size="sm" variant="outline" disabled={busy} onClick={() => startEditing(property)} aria-label={`Edit ${property.title}`}><Pencil data-icon="inline-start" />Edit</Button><Button size="sm" variant="destructive" disabled={busy} onClick={() => deleteProperty(property)} aria-label={`Delete ${property.title}`}><Trash2 data-icon="inline-start" />Delete</Button></div></article>)}</div>}
+      {isLoading && !error ? <p className="py-12 text-center text-sm text-muted-foreground">Loading property inventory…</p> : visibleProperties.length === 0 ? <div className="py-16 text-center"><p className="font-medium">No properties found</p><p className="mt-1 text-sm text-muted-foreground">Try a different search or add a listing.</p></div> : <div className="mt-4 flex flex-col divide-y">{visibleProperties.map((property) => <article key={property._id} className="flex flex-col gap-4 py-5 sm:flex-row sm:items-center"><img src={property.image} alt="" className="h-28 w-full rounded-lg border bg-muted object-cover sm:w-40" /><div className="min-w-0 flex-1"><div className="flex flex-wrap items-center gap-2"><h3 className="truncate font-semibold">{property.title}</h3><span className="rounded-full bg-muted px-2.5 py-1 text-xs font-medium capitalize">{property.listingStatus || 'pending'}</span>{property.featured && <span className="rounded-full bg-primary/10 px-2.5 py-1 text-xs font-medium text-primary">Featured</span>}</div><p className="mt-1 text-sm text-muted-foreground">{property.location}, {property.state} · {property.type} · {property.status}</p><p className="mt-2 font-semibold">{formatPrice(property.price)}{property.priceLabel ? ` ${property.priceLabel}` : ''}<span className="ml-3 text-sm font-normal text-muted-foreground">{property.areaSqm.toLocaleString()} m²</span></p><p className="mt-1 truncate text-xs text-muted-foreground">ID: {property.listingId || property._id}</p></div><div className="flex shrink-0 gap-2"><Button size="sm" variant="outline" disabled={busy || mediaBusy} onClick={() => startEditing(property)} aria-label={`Edit ${property.title}`}><Pencil data-icon="inline-start" />Edit</Button><Button size="sm" variant="destructive" disabled={busy || mediaBusy} onClick={() => deleteProperty(property)} aria-label={`Delete ${property.title}`}><Trash2 data-icon="inline-start" />Delete</Button></div></article>)}</div>}
     </section>
   </main><SiteFooter /></div>;
 }
