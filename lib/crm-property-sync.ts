@@ -16,7 +16,7 @@ function snapshot(p: WithId<PropertyDoc>) {
     listingId: p.listingId || String(p._id), title: p.title, location: p.location, state: p.state,
     type: p.type, status: p.status, listingStatus: p.listingStatus || (p.verificationStatus === 'pending' ? 'pending' : p.verificationStatus === 'rejected' ? 'suspended' : p.status === 'sold' ? 'sold' : 'available'),
     priceMinor: Math.round(p.price * 100), currency: 'NGN', priceLabel: p.priceLabel,
-    bedrooms: p.bedrooms, bathrooms: p.bathrooms, parkingSpaces: p.parkingSpaces, areaSqm: p.areaSqm,
+    bedrooms: p.bedrooms, bqRooms: p.bqRooms ?? undefined, bathrooms: p.bathrooms, parkingSpaces: p.parkingSpaces, areaSqm: p.areaSqm,
     description: p.description, featured: !!p.featured, verified: !!p.verified, verificationStatus: p.verificationStatus,
     image: url(p.image), images: strings(p.images), virtualTourUrl: url(p.virtualTourUrl),
     media: (p.media || []).slice(0,50).flatMap(m => {

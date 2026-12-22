@@ -47,7 +47,7 @@ export function planCsvRows(rows: CsvRow[], existing: ExistingIdentity[]) {
 
 // Only CSV-editable, explicitly supplied fields may be overwritten.
 // IDs, verification, ownership, uploaded media and other metadata are never copied.
-const editable = ['title', 'location', 'state', 'type', 'status', 'price', 'priceLabel', 'bedrooms', 'bathrooms', 'parkingSpaces', 'areaSqm', 'image', 'images', 'virtualTourUrl', 'description', 'featured', 'listingStatus'] as const;
+const editable = ['title', 'location', 'state', 'type', 'status', 'price', 'priceLabel', 'bedrooms', 'bqRooms', 'bathrooms', 'parkingSpaces', 'areaSqm', 'image', 'images', 'virtualTourUrl', 'description', 'featured', 'listingStatus'] as const;
 export function csvUpdateFields(property: PropertyDoc, supplied: string[]): Partial<PropertyDoc> {
   return Object.fromEntries(editable.filter(key => supplied.includes(key) && property[key] !== undefined).map(key => [key, property[key]])) as Partial<PropertyDoc>;
 }

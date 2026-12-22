@@ -39,6 +39,10 @@ export function validateAdminProperty(value: unknown): { property?: PropertyDoc;
     const number = value[key] === undefined ? 0 : value[key];
     if (typeof number !== 'number' || !Number.isInteger(number) || number < 0 || number > 1000) return { error: `Enter a valid ${key}.` };
   }
+  const bqRooms = value.bqRooms;
+  if (bqRooms !== undefined && bqRooms !== null && (typeof bqRooms !== 'number' || !Number.isInteger(bqRooms) || bqRooms < 0 || bqRooms > 1000)) {
+    return { error: 'Boys’ Quarters (BQ) must be a whole number from 0 to 1000, or left blank.' };
+  }
   if (!safeMediaPath(value.image)) return { error: 'Use an HTTPS image URL or a site-relative image path.' };
   if (value.image.trim() === PROPERTY_UPLOAD_PLACEHOLDER && value.listingStatus !== 'draft') return { error: 'Choose a real cover image before publishing this draft.' };
   const images = value.images === undefined ? [] : value.images;
@@ -64,6 +68,7 @@ export function validateAdminProperty(value: unknown): { property?: PropertyDoc;
       price: value.price,
       priceLabel: typeof value.priceLabel === 'string' ? value.priceLabel.trim() : undefined,
       bedrooms: value.bedrooms === undefined ? 0 : value.bedrooms as number,
+      ...(bqRooms !== undefined ? { bqRooms: bqRooms as number | null } : {}),
       bathrooms: value.bathrooms === undefined ? 0 : value.bathrooms as number,
       parkingSpaces: value.parkingSpaces === undefined ? 0 : value.parkingSpaces as number,
       areaSqm: value.areaSqm,

@@ -1,6 +1,6 @@
 # CSV property import
 
-Open Admin → Manage properties → Import CSV. The existing template and required columns are unchanged.
+Open Admin → Manage properties → Import CSV. The template includes optional `bqRooms` (Boys’ Quarters room count, 0–1000). Required columns are unchanged; older CSV files remain valid. Blank BQ means unspecified for new listings and preserves existing BQ values on update; 0 explicitly means no BQ.
 
 - Default: import new properties only. Existing matches and later duplicate CSV rows are skipped, never deleted.
 - Optional: import new properties and update existing. Only one unambiguous existing match from the preview can be updated. Ambiguous matches or matches that changed after preview are skipped.
