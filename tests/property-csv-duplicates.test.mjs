@@ -46,3 +46,12 @@ test('invalid rows fail validation and do not hide later valid rows', () => {
   assert.equal(actionForRow(invalid,'skip'),'fail');
   assert.equal(actionForRow(valid,'skip'),'add');
 });
+
+test('BQ changes do not change duplicate identity and only supplied BQ values update', () => {
+  const withBq = {...property, bqRooms: 2};
+  assert.equal(propertyIdentity(withBq), propertyIdentity(property));
+  assert.deepEqual(csvUpdateFields(withBq, ['price']), {price: property.price});
+  assert.deepEqual(csvUpdateFields(withBq, ['bqRooms']), {bqRooms:2});
+  assert.deepEqual(csvUpdateFields({...withBq,bqRooms:0}, ['bqRooms']), {bqRooms:0});
+  assert.deepEqual(csvUpdateFields(property, ['bqRooms']), {});
+});

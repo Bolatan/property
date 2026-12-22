@@ -12,7 +12,7 @@ type CsvLine = { cells: string[]; lineNumber: number };
 
 const CSV_COLUMNS = [
   'title', 'location', 'state', 'type', 'status', 'listingStatus', 'price', 'priceLabel',
-  'bedrooms', 'bathrooms', 'parkingSpaces', 'areaSqm', 'image', 'images', 'virtualTourUrl',
+  'bedrooms', 'bqRooms', 'bathrooms', 'parkingSpaces', 'areaSqm', 'image', 'images', 'virtualTourUrl',
   'description', 'featured',
 ] as const;
 const REQUIRED_COLUMNS = ['title', 'location', 'state', 'type', 'status', 'price', 'areaSqm', 'image', 'description'];
@@ -139,6 +139,11 @@ function parseCsv(text: string): CsvRecord[] {
     for (const key of ['bedrooms', 'bathrooms', 'parkingSpaces']) {
       if (raw[key]) property[key] = number(key);
     }
+    // Preserve invalid BQ text for server validation instead of serializing NaN as null.
+    if (raw.bqRooms) {
+      const count = Number(raw.bqRooms);
+      property.bqRooms = /^\d+$/.test(raw.bqRooms) && Number.isSafeInteger(count) ? count : raw.bqRooms;
+    }
     if (raw.images) property.images = images;
     if (raw.featured) property.featured = featured;
     if (raw.priceLabel) property.priceLabel = raw.priceLabel;
@@ -261,7 +266,7 @@ export default function AdminPropertyCsvImport({ onClose, onImported }: { onClos
     </div>
 
     <div className="mt-5 flex flex-col gap-4 rounded-xl border bg-muted/30 p-4 sm:flex-row sm:items-end sm:justify-between">
-      <div className="min-w-0 flex-1"><label htmlFor="property-csv-file" className="text-sm font-medium">Choose a property CSV</label><Input ref={inputRef} id="property-csv-file" className="mt-2" type="file" accept=".csv,text/csv" disabled={isWorking} onChange={(event) => void selectFile(event.currentTarget.files?.[0])} /><p className="mt-2 text-sm leading-relaxed text-muted-foreground">Required: title, location, state, type, status, price, areaSqm, image, description. Types: land/house/apartment/commercial; status: for-sale/rent/lease. Use plain numbers for price and area; image must be an HTTPS URL or site path. For new listings, optional numbers default to 0 and listingStatus to available. Blank optional cells preserve existing values on update. featured accepts true/false or yes/no. Separate gallery image URLs with |.</p></div>
+      <div className="min-w-0 flex-1"><label htmlFor="property-csv-file" className="text-sm font-medium">Choose a property CSV</label><Input ref={inputRef} id="property-csv-file" className="mt-2" type="file" accept=".csv,text/csv" disabled={isWorking} onChange={(event) => void selectFile(event.currentTarget.files?.[0])} /><p className="mt-2 text-sm leading-relaxed text-muted-foreground">Required: title, location, state, type, status, price, areaSqm, image, description. Types: land/house/apartment/commercial; status: for-sale/rent/lease. Use plain numbers for price and area; image must be an HTTPS URL or site path. For new listings, optional numbers default to 0 except bqRooms, which is unspecified when blank. Use 0 for no BQ, or a whole number up to 1000. listingStatus defaults to available. Blank optional cells preserve existing values on update. featured accepts true/false or yes/no. Separate gallery image URLs with |.</p></div>
       <a href="/property-import-template.csv" download className="inline-flex min-h-10 shrink-0 items-center justify-center gap-2 rounded-md border border-input bg-background px-4 py-2 text-sm font-medium text-foreground transition-colors hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2"><FileDown aria-hidden="true" size={16} /> Download CSV template</a>
     </div>
 
@@ -285,7 +290,7 @@ export default function AdminPropertyCsvImport({ onClose, onImported }: { onClos
       <div className="mt-4 overflow-x-auto rounded-lg border">
         <table className="w-full min-w-[64rem] text-left text-sm">
           <caption className="sr-only">CSV property import preview and validation results</caption>
-          <thead className="bg-muted/60 text-xs uppercase tracking-wide text-muted-foreground"><tr><th scope="col" className="px-3 py-3">CSV row</th><th scope="col" className="px-3 py-3">Title</th><th scope="col" className="px-3 py-3">Location</th><th scope="col" className="px-3 py-3">Type / status</th><th scope="col" className="px-3 py-3">Price</th><th scope="col" className="px-3 py-3">Result</th></tr></thead>
+          <thead className="bg-muted/60 text-xs uppercase tracking-wide text-muted-foreground"><tr><th scope="col" className="px-3 py-3">CSV row</th><th scope="col" className="px-3 py-3">Title</th><th scope="col" className="px-3 py-3">Location</th><th scope="col" className="px-3 py-3">Type / status</th><th scope="col" className="px-3 py-3">Price</th><th scope="col" className="px-3 py-3">BQ rooms</th><th scope="col" className="px-3 py-3">Result</th></tr></thead>
           <tbody className="divide-y">
             {rows.map((row, index) => {
               const result = results?.find((item) => item.lineNumber === row.lineNumber);
@@ -300,6 +305,7 @@ export default function AdminPropertyCsvImport({ onClose, onImported }: { onClos
                 <td className="max-w-56 px-3 py-3">{displayValue(property.location)}{property.state ? `, ${displayValue(property.state)}` : ''}</td>
                 <td className="whitespace-nowrap px-3 py-3 capitalize">{displayValue(property.type)} · {displayValue(property.status)}</td>
                 <td className="whitespace-nowrap px-3 py-3">{displayPrice(property.price)}{property.priceLabel ? ` ${displayValue(property.priceLabel)}` : ''}</td>
+                <td className="whitespace-nowrap px-3 py-3">{displayValue(property.bqRooms)}</td>
                 <td className="min-w-56 px-3 py-3">
                   <span className={`inline-flex items-center gap-1.5 font-medium ${isImported ? 'text-primary' : hasRowError ? 'text-destructive' : duplicate ? 'text-amber-700' : 'text-muted-foreground'}`}>
                     {isImported ? <CheckCircle2 aria-hidden="true" size={16} /> : hasRowError || duplicate ? <AlertTriangle aria-hidden="true" size={16} /> : results ? <CheckCircle2 aria-hidden="true" size={16} /> : isWorking ? <LoaderCircle aria-hidden="true" size={16} className="animate-spin" /> : <AlertTriangle aria-hidden="true" size={16} />}

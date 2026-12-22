@@ -24,6 +24,8 @@ export interface Property {
   price: number;
   priceLabel?: string;
   bedrooms: number;
+  /** Optional Boys’ Quarters room count; null/omitted means not specified. */
+  bqRooms?: number | null;
   bathrooms: number;
   parkingSpaces?: number;
   areaSqm: number;
