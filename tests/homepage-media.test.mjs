@@ -22,7 +22,7 @@ test('hero uses three distinct local Lagos video/poster pairs', () => {
 });
 
 
-test('live insights preserve the three-card layout and local illustrative visuals without photo credits', () => {
+test('live insights preserve the three-card layout with story-specific images and neutral failure state', () => {
   const homepage = read('app/page.tsx');
   const sections = read('components/home-sections.tsx');
   const news = read('components/news-insights.tsx');
@@ -30,9 +30,10 @@ test('live insights preserve the three-card layout and local illustrative visual
   assert.match(sections, /<NewsInsights \/>/);
   assert.match(news, /md:grid-cols-3/);
   assert.match(news, /articles.slice\(0, 3\)/);
-  const images = [...news.matchAll(/'(\/(?:insights|hero)\/[^']+\.(?:webp|jpg))'/g)].map(match => match[1]);
-  assert.deepEqual(images, ['/insights/seyi1.webp', '/hero/lagos-residential.jpg', '/insights/seyi2.webp']);
-  for (const image of images) assert.ok(statSync(asset(image)).size > 0);
+  assert.match(news, /src=\{article.imageUrl\}/);
+  assert.match(news, /onError=\{\(\) => setFailed\(true\)\}/);
+  assert.match(news, /Image unavailable/);
+  assert.doesNotMatch(news, /\/insights\/seyi|\/hero\/lagos|Images are illustrative/);
   assert.doesNotMatch(news, /Illustrative photo:|cropped for display|imageCredit|dangerouslySetInnerHTML/);
   assert.match(news, /href=\{article.url\}/);
   assert.match(news, /article.source/);

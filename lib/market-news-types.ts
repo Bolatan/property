@@ -6,6 +6,7 @@ export interface MarketArticle {
   url: string;
   source: string;
   publishedAt: string;
+  imageUrl?: string;
 }
 
 export interface MarketNews {

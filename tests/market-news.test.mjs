@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { MARKET_FEEDS, parseMarketFeed, selectMarketArticles, fetchMarketFeed, createMarketNewsLoader } from '../lib/market-news.ts';
+import { MARKET_FEEDS, parseMarketFeed, selectMarketArticles, fetchMarketFeed, fetchStoryPreview, createMarketNewsLoader } from '../lib/market-news.ts';
 import { NEWS_REFRESH_MS, NEWS_MAX_STALE_MS } from '../lib/market-news-types.ts';
 
 const now = Date.parse('2026-12-23T12:00:00Z');
@@ -66,7 +66,7 @@ test('loader isolates feed failures, coalesces requests, caches and expires old 
     calls++;
     if (fail || feed !== source) throw new Error('network unavailable');
     return parseMarketFeed(rss(item('Lagos housing scheme', 'news')), source, now);
-  }, () => time);
+  }, () => time, async articles => articles);
   const [first, second] = await Promise.all([loader(), loader()]);
   assert.equal(first.status, 'fresh');
   assert.deepEqual(first, second);
@@ -83,4 +83,54 @@ test('loader isolates feed failures, coalesces requests, caches and expires old 
   assert.equal(calls, 4);
   time = now + NEWS_MAX_STALE_MS + 1;
   assert.deepEqual(await loader(), { status: 'unavailable', articles: [], checkedAt: null });
+});
+
+test('RSS image extraction supports media, enclosure, embedded HTML and content fields', () => {
+  const media = item('Lagos housing one', 'one').replace('</item>', '<media:group><media:content url="' + base + 'one.webp" type="image/webp" /></media:group></item>');
+  const enclosure = item('Lagos housing two', 'two').replace('</item>', '<enclosure url="' + base + 'two.jpg" type="image/jpeg"/></item>');
+  const embedded = item('Lagos housing three', 'three', undefined, '<![CDATA[<p><img src="/three.jpg" class="wp-post-image"></p>]]>');
+  const content = item('Lagos housing four', 'four').replace('</item>', '<content:encoded><![CDATA[<img src="/four.png">]]></content:encoded></item>');
+  const thumb = item('Lagos housing five', 'five').replace('</item>', '<media:thumbnail url="' + base + 'five.jpg"/></item>');
+  assert.deepEqual(parseMarketFeed(rss(media, enclosure, embedded, content, thumb), source, now).map(a => a.imageUrl),
+    ['one.webp', 'two.jpg', 'three.jpg', 'four.png', 'five.jpg'].map(path => base + path));
+});
+
+test('unsafe, generic, non-image, and tiny RSS images do not become story images', () => {
+  const invalid = [
+    '<enclosure url="' + base + 'publisher-logo.png" type="image/png"/>',
+    '<media:content url="' + base + 'movie.mp4" type="video/mp4"/>',
+    '<media:thumbnail url="https://evil.example/a.jpg"/>',
+    '<media:thumbnail url="http://www.housingtvafrica.com/a.jpg"/>',
+    '<media:thumbnail url="' + base + 'beacon.png" width="1" height="1"/>',
+    '<media:thumbnail url="' + base + 'vector.svg"/>',
+  ].join('');
+  const xml = rss(item('Lagos housing one', 'one', undefined, '<![CDATA[<img src="javascript:alert(1)"><img src="data:image/png;base64,AAA"><img src="/placeholder.png">]]>').replace('</item>', invalid + '</item>'));
+  assert.equal(parseMarketFeed(xml, source, now)[0].imageUrl, undefined);
+});
+
+test('publisher preview metadata is read only from the approved article head', async () => {
+  const punch = MARKET_FEEDS[1];
+  const article = { title: 'Oyo housing fund', url: 'https://punchng.com/oyo-housing-fund/', source: punch.name, publishedAt: new Date(now).toISOString() };
+  const html = '<html><head><!-- <meta property="og:image" content="https://cdn.punchng.com/fake.jpg"> --><meta property="og:image" content="https://cdn.punchng.com/punch-logo.png"><meta content=\'https://cdn.punchng.com/story.webp?size=1200&amp;crop=1\' property="og:image"><script>var a = \'<meta property="og:image:secure_url" content="https://cdn.punchng.com/advert.jpg">\'</script></head><body><meta property="og:image:secure_url" content="https://cdn.punchng.com/incorrect.jpg"></body></html>';
+  const result = await fetchStoryPreview(article, punch, async (url, init) => {
+    assert.equal(url, article.url);
+    assert.equal(init.redirect, 'error');
+    assert.ok(init.signal);
+    return new Response(html, { headers: { 'content-type': 'text/html; charset=UTF-8' } });
+  });
+  assert.equal(result, 'https://cdn.punchng.com/story.webp?size=1200&crop=1');
+  assert.equal(await fetchStoryPreview({ ...article, url: 'https://evil.example/story' }, punch, async () => { assert.fail('unapproved URL fetched'); }), undefined);
+  assert.equal(await fetchStoryPreview(article, punch, async () => { throw Error('network'); }), undefined);
+  assert.equal(await fetchStoryPreview(article, punch, async () => new Response('<html><head><meta property="og:image" content="https://evil.example/a.jpg"></head></html>', { headers: { 'content-type': 'text/html' } })), undefined);
+});
+
+test('loader enriches only three selected headlines and preserves results when enrichment fails', async () => {
+  const inputs = Array.from({ length: 4 }, (_, i) => ({ title: 'Lagos housing ' + i, url: base + i, source: source.name, publishedAt: new Date(now - i * 1000).toISOString() }));
+  const loader = createMarketNewsLoader([source], async () => inputs, () => now, async articles => {
+    assert.equal(articles.length, 3);
+    return articles.map(article => ({ ...article, imageUrl: article.url + '.jpg' }));
+  });
+  assert.equal((await loader()).articles[0].imageUrl, base + '0.jpg');
+  const failure = createMarketNewsLoader([source], async () => inputs, () => now, async () => { throw Error('metadata unavailable'); });
+  assert.equal((await failure()).articles.length, 3);
 });
