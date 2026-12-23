@@ -21,20 +21,23 @@ test('hero uses three distinct local Lagos video/poster pairs', () => {
   for (const attr of ['autoPlay', 'muted', 'loop', 'playsInline']) assert.ok(component.includes(attr));
 });
 
-test('insights use all three owner-supplied WebP images without old stock credits', () => {
+test('insights use plantation and kitchen photos on the intended cards without stock captions', () => {
   const homepage = read('app/page.tsx');
-  const images = [...homepage.matchAll(/'([^']*\/insights\/seyi[1-3]\.webp)'/g)].map(match => match[1]);
-  assert.deepEqual(images, ['/insights/seyi1.webp', '/insights/seyi2.webp', '/insights/seyi3.webp']);
-  for (const image of images) {
+  const images = [...homepage.matchAll(/'([^']*\/insights\/[^']+\.(?:webp|jpg))'/g)].map(match => match[1]);
+  assert.deepEqual(images, ['/insights/seyi1.webp', '/insights/oil-palm-plantation.jpg', '/insights/seyi2.webp']);
+  assert.match(homepage, /tag: 'Agro Investment'[\s\S]*?image:\s*'\/insights\/oil-palm-plantation\.jpg'/);
+  assert.match(homepage, /tag: 'Wealth Strategy'[\s\S]*?image:\s*'\/insights\/seyi2\.webp'/);
+  for (const image of [images[0], images[2]]) {
     const bytes = readFileSync(asset(image));
     assert.equal(bytes.subarray(0, 4).toString(), 'RIFF');
     assert.equal(bytes.subarray(8, 12).toString(), 'WEBP');
   }
+  assert.equal(readFileSync(asset(images[1])).subarray(0, 2).toString('hex'), 'ffd8');
   assert.equal((homepage.match(/imageAlt:/g) || []).length, 3);
-  assert.doesNotMatch(homepage, /imageCredit:|lagos-estate\.jpg|southwest-oil-palm-plantation\.jpg|lagos-investment\.jpg/);
-  assert.match(homepage, /imageFit: 'contain'/);
+  assert.doesNotMatch(homepage, /imageCredit:|seyi3\.webp|southwest-oil-palm-plantation\.jpg/);
+  assert.match(homepage, /Illustrative oil palm plantation in Cambodia/);
   const sections = read('components/home-sections.tsx');
   assert.match(sections, /alt=\{a.imageAlt\}/);
-  assert.match(sections, /object-contain/);
   assert.doesNotMatch(sections, /Illustrative photo:|cropped for display|imageCredit/);
+  assert.match(read('docs/homepage-media.md'), /Unsplash License/);
 });
