@@ -5,7 +5,9 @@ import { parseCsv } from '../components/admin-property-csv-import.tsx';
 import { validateAdminProperty } from '../lib/admin-properties.ts';
 import { validateCsvProperty, csvNewProperty, csvImageWarning, canPublishCsvUpdate } from '../lib/property-csv-images.ts';
 import { csvUpdateFields } from '../lib/property-csv-duplicates.ts';
-import { PROPERTY_UPLOAD_PLACEHOLDER } from '../lib/property-upload-placeholder.ts';
+import { PROPERTY_UPLOAD_PLACEHOLDER, PROPERTY_CSV_PLACEHOLDER, isPropertyPlaceholder } from '../lib/property-upload-placeholder.ts';
+
+import { isPublicListing } from '../lib/property-discovery.ts';
 
 const header = 'title,location,state,type,status,price,areaSqm,description';
 const row = 'Garden Estate,Lekki,Lagos,house,for-sale,1000000,120,Sample house';
@@ -20,15 +22,16 @@ test('CSV parser accepts omission of the cover column and blank or whitespace ce
   assert.throws(() => parseCsv(header.replace(',description', '') + '\n' + row.replace(',Sample house', '')), /description/);
 });
 
-test('server validates optional missing images, imports them as drafts, and previews the policy', () => {
+test('server validates optional missing images, publishes available listings with a placeholder, and previews the policy', () => {
   for (const payload of [valid, {...valid,image:''}, {...valid,image:'   '}, {...valid,image:null}]) {
     const result = validateCsvProperty(payload);
     assert.equal(result.error, undefined);
     assert.equal(result.supplied.includes('image'), false);
     const inserted = csvNewProperty(result.property, result.supplied);
-    assert.equal(inserted.image, PROPERTY_UPLOAD_PLACEHOLDER);
-    assert.equal(inserted.listingStatus, 'draft');
-    assert.match(csvImageWarning(result.property, result.supplied), /draft/);
+    assert.equal(inserted.image, PROPERTY_CSV_PLACEHOLDER);
+    assert.equal(inserted.listingStatus, 'available');
+    assert.equal(isPublicListing(inserted), true);
+    assert.match(csvImageWarning(result.property, result.supplied), /placeholder/);
     assert.equal(Object.hasOwn(csvUpdateFields(result.property, result.supplied), 'image'), false);
     assert.equal(Object.hasOwn(csvUpdateFields(result.property, result.supplied), 'listingStatus'), false);
   }
@@ -55,7 +58,7 @@ test('provided image URLs are still validated and retain normal availability', (
   assert.ok(validateAdminProperty({...valid,listingStatus:'available',featured:false}).error);
 });
 
-test('publishing an image-free draft still requires a real cover', () => {
+test('publishing a temporary device-upload draft still requires a real cover', () => {
   const draft = {listingStatus:'draft',image:PROPERTY_UPLOAD_PLACEHOLDER};
   const result = validateCsvProperty({...valid,listingStatus:'available'});
   const fields = csvUpdateFields(result.property,result.supplied);
@@ -71,6 +74,38 @@ test('downloadable template contains valid sample with blank image fields', () =
   const [sample] = parseCsv(contents);
   assert.equal(Object.hasOwn(sample.property,'image'), false);
   assert.equal(validateCsvProperty(sample.property).error, undefined);
-  const placeholder = readFileSync(new URL('../public/property-upload-placeholder.svg',import.meta.url),'utf8');
-  assert.match(placeholder,/Image pending/);
+  const placeholder = readFileSync(new URL('../public/property-image-pending.svg',import.meta.url),'utf8');
+  assert.match(placeholder,/Property photos coming soon/);
+});
+
+
+test('CSV public placeholder respects explicitly requested nonpublic statuses', () => {
+  for (const listingStatus of ['draft','pending','sold','rented','withdrawn','suspended']) {
+    const result = validateCsvProperty({...valid,listingStatus});
+    assert.equal(result.error, undefined);
+    const inserted = csvNewProperty(result.property,result.supplied);
+    assert.equal(inserted.image, PROPERTY_CSV_PLACEHOLDER);
+    assert.equal(inserted.listingStatus, listingStatus);
+    assert.equal(isPublicListing(inserted), false);
+  }
+});
+
+test('existing published placeholder can be saved or replaced with a real cover', () => {
+  const result = validateCsvProperty(valid);
+  const inserted = csvNewProperty(result.property,result.supplied);
+  const initial = validateAdminProperty(inserted);
+  assert.equal(initial.error, undefined);
+  assert.equal(initial.property.image, PROPERTY_CSV_PLACEHOLDER);
+  const replacement = validateAdminProperty({...inserted,image:'/api/properties/listing-id/media/123'});
+  assert.equal(replacement.error, undefined);
+  assert.equal(replacement.property.listingId, inserted.listingId);
+  assert.equal(replacement.property.image,'/api/properties/listing-id/media/123');
+  assert.equal(replacement.property.listingStatus,'available');
+  assert.equal(isPropertyPlaceholder(PROPERTY_CSV_PLACEHOLDER),true);
+  assert.equal(isPropertyPlaceholder(PROPERTY_UPLOAD_PLACEHOLDER),true);
+  assert.equal(isPropertyPlaceholder(replacement.property.image),false);
+  const ui = readFileSync(new URL('../components/admin-properties.tsx',import.meta.url),'utf8');
+  assert.match(ui,/isPropertyPlaceholder\(coverUrl\)\)\) setCoverFile\(next\[0\]/);
+  assert.match(ui,/isPropertyPlaceholder\(payload.image\)\) \? photos\[0\]/);
+  assert.match(ui,/payload.image = item.url/);
 });

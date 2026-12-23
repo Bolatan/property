@@ -1,5 +1,5 @@
 import { validateAdminProperty } from './admin-properties';
-import { PROPERTY_UPLOAD_PLACEHOLDER } from './property-upload-placeholder';
+import { PROPERTY_CSV_PLACEHOLDER, PROPERTY_UPLOAD_PLACEHOLDER, isPropertyPlaceholder } from './property-upload-placeholder';
 import type { PropertyDoc } from './models';
 
 export function validateCsvProperty(input: Record<string, unknown>) {
@@ -16,10 +16,10 @@ export function validateCsvProperty(input: Record<string, unknown>) {
 
 export function csvNewProperty(property: PropertyDoc, supplied: string[]): PropertyDoc {
   if (supplied.includes('image')) return property;
-  const cover = property.images?.find(image => image.trim() !== PROPERTY_UPLOAD_PLACEHOLDER);
+  const cover = property.images?.find(image => !isPropertyPlaceholder(image));
   return cover
     ? { ...property, image: cover.trim() }
-    : { ...property, image: PROPERTY_UPLOAD_PLACEHOLDER, listingStatus: 'draft' };
+    : { ...property, image: PROPERTY_CSV_PLACEHOLDER };
 }
 
 export function csvImageWarning(property: PropertyDoc, supplied: string[], existing?: { image?: string; listingStatus?: PropertyDoc['listingStatus'] }): string | undefined {
@@ -29,8 +29,8 @@ export function csvImageWarning(property: PropertyDoc, supplied: string[], exist
       ? 'Cover omitted; existing image retained. Add a real cover before publishing this draft.'
       : 'Cover omitted; existing cover image is retained if updated.';
   }
-  return csvNewProperty(property, supplied).image === PROPERTY_UPLOAD_PLACEHOLDER
-    ? 'No cover image supplied; this new listing will be saved as a draft until a cover is added.'
+  return csvNewProperty(property, supplied).image === PROPERTY_CSV_PLACEHOLDER
+    ? 'No cover image supplied; this listing will use a placeholder until a photo is added. The requested listing status is preserved.'
     : 'No cover image supplied; the first gallery image will be used as the cover for this new listing.';
 }
 
