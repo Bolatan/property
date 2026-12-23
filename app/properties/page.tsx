@@ -8,6 +8,7 @@ import { Properties, type PropertyDoc } from '@/lib/models';
 import { PROPERTY_CATEGORIES, propertyCategoryLabel, type Property } from '@/lib/property-types';
 import { filterPublicProperties, isPublicListing, propertyLocationOptions, readPropertyFilters, type LocationOption } from '@/lib/property-discovery';
 import { Input } from '@/components/ui/input';
+import StateLgaFields from '@/components/state-lga-fields';
 
 export const dynamic = 'force-dynamic';
 
@@ -35,8 +36,8 @@ async function getProperties(): Promise<Property[]> {
 
 export default async function PropertiesPage({ searchParams }: { searchParams?: Record<string, string | string[] | undefined> }) {
   const filters = readPropertyFilters(searchParams);
-  const { category, location, query } = filters;
-  const hasFilters = Boolean(category || location || query);
+  const { category, location, query, state, lga } = filters;
+  const hasFilters = Boolean(category || location || query || state || lga);
   const categoryLabel = category ? propertyCategoryLabel(category) : undefined;
   const heading = category === 'house' ? 'Available Houses' : category === 'plot' ? 'Available Plots' : category === 'flat' ? 'Available Flats' : category === 'commercial' ? 'Available Commercial Properties' : 'Available Properties';
   let properties: Property[] = [];
@@ -65,7 +66,7 @@ export default async function PropertiesPage({ searchParams }: { searchParams?: 
           </div>
           <p className="text-sm text-muted-foreground">{properties.length} {properties.length === 1 ? 'listing' : 'listings'}</p>
         </div>
-        <form key={JSON.stringify(filters)} action="/properties" method="get" className="mb-8 grid items-end gap-3 rounded-2xl border border-border bg-card p-4 sm:grid-cols-2 lg:grid-cols-[2fr_1fr_1.5fr_auto]">
+        <form key={JSON.stringify(filters)} action="/properties" method="get" className="mb-8 grid items-end gap-3 rounded-2xl border border-border bg-card p-4 sm:grid-cols-2 xl:grid-cols-[2fr_1fr_1fr_1fr_auto]">
           <label className="flex min-w-0 flex-col gap-2 text-sm font-medium">
             Search properties
             <Input type="search" name="q" defaultValue={query} maxLength={160} placeholder="Title, keyword or location" />
@@ -77,20 +78,13 @@ export default async function PropertiesPage({ searchParams }: { searchParams?: 
               {PROPERTY_CATEGORIES.map(type => <option key={type} value={type}>{propertyCategoryLabel(type)}</option>)}
             </select>
           </label>
-          <label className="flex min-w-0 flex-col gap-2 text-sm font-medium">
-            Location
-            <select name="location" defaultValue={location} className="h-10 w-full rounded-md border border-input bg-background px-3 text-sm">
-              <option value="">All locations</option>
-              {location && !locations.some(option => option.value === location) && <option value={location}>Selected location (no longer listed)</option>}
-              <optgroup label="States">{locations.filter(option => option.kind === 'state').map(option => <option key={option.value} value={option.value}>{option.label} — all areas</option>)}</optgroup>
-              <optgroup label="Areas">{locations.filter(option => option.kind === 'area').map(option => <option key={option.value} value={option.value}>{option.label}</option>)}</optgroup>
-            </select>
-          </label>
+          <StateLgaFields initialState={state ?? ''} initialLga={lga ?? ''} />
           <div className="flex flex-wrap items-center gap-2">
             <Button type="submit"><Search className="mr-2 h-4 w-4" />Search</Button>
             {hasFilters && <Button asChild variant="ghost"><Link href="/properties">Clear filters</Link></Button>}
           </div>
         </form>
+        {location.startsWith('area:') && <p className="mb-4 text-sm text-muted-foreground">Showing the selected navigation area: {locations.find(option => option.value === location)?.label ?? 'No longer listed'}. Search again to replace the area with State/LGA filters.</p>}
         {loadError ? (
           <div role="alert" className="rounded-2xl border border-dashed border-border bg-card px-6 py-16 text-center"><h2 className="font-display text-2xl font-semibold">Properties are temporarily unavailable</h2><p className="mt-2 text-muted-foreground">Please try again shortly.</p></div>
         ) : properties.length ? (

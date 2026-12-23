@@ -3,6 +3,7 @@ import { PROPERTY_UPLOAD_PLACEHOLDER } from './property-upload-placeholder';
 import type { PropertyDoc } from './models';
 
 import { normalizePropertyType } from './property-types';
+import { canonicalLga } from './nigeria-lgas';
 const transactionTypes = ['for-sale', 'rent', 'lease'] as const;
 const listingStatuses = ['draft', 'pending', 'available', 'sold', 'rented', 'withdrawn', 'suspended'] as const;
 
@@ -30,6 +31,9 @@ export function validateAdminProperty(value: unknown): { property?: PropertyDoc;
   if (String(value.title).length > 160 || String(value.location).length > 160 || String(value.state).length > 80 || String(value.description).length > 4000) {
     return { error: 'One or more text fields exceed the allowed length.' };
   }
+  const rawLga = value.lga;
+  const lga = rawLga === undefined ? undefined : rawLga === null || rawLga === '' ? null : canonicalLga(value.state, rawLga);
+  if (rawLga !== undefined && lga === undefined) return { error: 'Choose an LGA belonging to the selected state.' };
   const type = normalizePropertyType(value.type);
   if (!type) return { error: 'Choose a valid property category: House, Plot, Flat or Commercial.' };
   if (!transactionTypes.includes(value.status as (typeof transactionTypes)[number])) return { error: 'Choose a valid transaction type.' };
@@ -63,6 +67,7 @@ export function validateAdminProperty(value: unknown): { property?: PropertyDoc;
       title: String(value.title).trim(),
       location: String(value.location).trim(),
       state: String(value.state).trim(),
+      ...(lga !== undefined ? { lga } : {}),
       type,
       status: value.status as PropertyDoc['status'],
       listingStatus: value.listingStatus as PropertyDoc['listingStatus'],

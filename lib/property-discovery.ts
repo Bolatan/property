@@ -1,12 +1,14 @@
 import { PROPERTY_CATEGORIES, normalizePropertyType, propertyCategoryLabel, type Property, type PropertyCategory } from './property-types';
 
-type LocationFields = Pick<Property, 'location' | 'state'>;
+import { canonicalState, canonicalLga, listingLga } from './nigeria-lgas';
+
+type LocationFields = Pick<Property, 'location' | 'state' | 'lga'>;
 type AvailabilityFields = Pick<Property, 'status' | 'listingStatus'>;
 export type LocationListing = LocationFields & AvailabilityFields & Pick<Property, 'type'>;
 type SearchListing = LocationListing & Pick<Property, 'title' | 'description'>;
 export type LocationOption = { value: string; label: string; kind: 'state' | 'area' };
 export type CategoryLocations = Record<PropertyCategory, LocationOption[]>;
-export type PropertyFilters = { category?: PropertyCategory; location: string; query: string };
+export type PropertyFilters = { category?: PropertyCategory; location: string; query: string; state?: string; lga?: string };
 
 const clean = (value: unknown) => typeof value === 'string' ? value.trim().replace(/\s+/g, ' ') : '';
 const normalize = (value: unknown) => clean(value).toLowerCase();
@@ -43,7 +45,15 @@ export function categoryLocationOptions(rows: LocationListing[]): CategoryLocati
 }
 
 export function readPropertyFilters(params: Record<string, string | string[] | undefined> = {}): PropertyFilters {
-  return { category: normalizePropertyType(params.category), location: clean(params.location).slice(0, 600), query: clean(params.q).slice(0, 160) };
+  const location = clean(params.location).slice(0, 600);
+  let state = canonicalState(params.state);
+  if (!state && location.startsWith('state:')) state = canonicalState(location.slice(6));
+  if (!state && location.startsWith('area:')) {
+    try { const parts = JSON.parse(location.slice(5)); if (Array.isArray(parts)) state = canonicalState(parts[1]); } catch {}
+  }
+  const lga = state ? canonicalLga(state, params.lga) : undefined;
+  return { category: normalizePropertyType(params.category), location, query: clean(params.q).slice(0, 160), state, lga };
+
 }
 
 export function filteredPropertyHref(category: PropertyCategory, location: string): string {
@@ -55,8 +65,10 @@ export function filterPublicProperties<T extends SearchListing>(rows: T[], filte
   return rows.filter(row => {
     if (!isPublicListing(row)) return false;
     if (filters.category && normalizePropertyType(row.type) !== filters.category) return false;
+    if (filters.state && canonicalState(row.state) !== filters.state) return false;
+    if (filters.lga && listingLga(row) !== filters.lga) return false;
     if (filters.location && !optionsFor(row).some(option => option.value === filters.location)) return false;
-    const text = normalize([row.title, row.description, row.location, row.state, row.type, propertyCategoryLabel(row.type)].join(' '));
+    const text = normalize([row.title, row.description, row.location, row.state, listingLga(row), row.type, propertyCategoryLabel(row.type)].join(' '));
     return terms.every(term => text.includes(term));
   });
 }

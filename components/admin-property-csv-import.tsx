@@ -12,7 +12,7 @@ type ImportResult = { lineNumber: number; valid: boolean; imported: boolean; err
 type CsvLine = { cells: string[]; lineNumber: number };
 
 const CSV_COLUMNS = [
-  'title', 'location', 'state', 'type', 'status', 'listingStatus', 'price', 'priceLabel',
+  'title', 'location', 'state', 'lga', 'type', 'status', 'listingStatus', 'price', 'priceLabel',
   'bedrooms', 'bqRooms', 'bathrooms', 'parkingSpaces', 'areaSqm', 'image', 'images', 'virtualTourUrl',
   'description', 'featured',
 ] as const;
@@ -128,6 +128,7 @@ function parseCsv(text: string): CsvRecord[] {
       title: raw.title || '',
       location: raw.location || '',
       state: raw.state || '',
+      ...(raw.lga ? { lga: raw.lga } : {}),
       type: normalizePropertyType(raw.type) ?? (raw.type || '').toLowerCase(),
       status: (raw.status || '').toLowerCase(),
       price: number('price'),
@@ -267,7 +268,7 @@ export default function AdminPropertyCsvImport({ onClose, onImported }: { onClos
     </div>
 
     <div className="mt-5 flex flex-col gap-4 rounded-xl border bg-muted/30 p-4 sm:flex-row sm:items-end sm:justify-between">
-      <div className="min-w-0 flex-1"><label htmlFor="property-csv-file" className="text-sm font-medium">Choose a property CSV</label><Input ref={inputRef} id="property-csv-file" className="mt-2" type="file" accept=".csv,text/csv" disabled={isWorking} onChange={(event) => void selectFile(event.currentTarget.files?.[0])} /><p className="mt-2 text-sm leading-relaxed text-muted-foreground">Required: title, location, state, type, status, price, areaSqm, image, description. Categories: house/plot/flat/commercial (legacy land/apartment accepted); status: for-sale/rent/lease. Use plain numbers for price and area; image must be an HTTPS URL or site path. For new listings, optional numbers default to 0 except bqRooms, which is unspecified when blank. Use 0 for no BQ, or a whole number up to 1000. listingStatus defaults to available. Blank optional cells preserve existing values on update. featured accepts true/false or yes/no. Separate gallery image URLs with |.</p></div>
+      <div className="min-w-0 flex-1"><label htmlFor="property-csv-file" className="text-sm font-medium">Choose a property CSV</label><Input ref={inputRef} id="property-csv-file" className="mt-2" type="file" accept=".csv,text/csv" disabled={isWorking} onChange={(event) => void selectFile(event.currentTarget.files?.[0])} /><p className="mt-2 text-sm leading-relaxed text-muted-foreground">Required: title, location, state, type, status, price, areaSqm, image, description. Optional lga must belong to the supplied state. Categories: house/plot/flat/commercial (legacy land/apartment accepted); status: for-sale/rent/lease. Use plain numbers for price and area; image must be an HTTPS URL or site path. For new listings, optional numbers default to 0 except bqRooms, which is unspecified when blank. Use 0 for no BQ, or a whole number up to 1000. listingStatus defaults to available. Blank optional cells preserve existing values on update. featured accepts true/false or yes/no. Separate gallery image URLs with |.</p></div>
       <a href="/property-import-template.csv" download className="inline-flex min-h-10 shrink-0 items-center justify-center gap-2 rounded-md border border-input bg-background px-4 py-2 text-sm font-medium text-foreground transition-colors hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2"><FileDown aria-hidden="true" size={16} /> Download CSV template</a>
     </div>
 
@@ -303,7 +304,7 @@ export default function AdminPropertyCsvImport({ onClose, onImported }: { onClos
               return <tr key={`${row.lineNumber}-${index}`} className={hasRowError ? 'bg-destructive/5 align-top' : 'align-top'}>
                 <td className="whitespace-nowrap px-3 py-3 text-muted-foreground">{row.lineNumber}</td>
                 <td className="max-w-64 px-3 py-3 font-medium">{displayValue(property.title)}</td>
-                <td className="max-w-56 px-3 py-3">{displayValue(property.location)}{property.state ? `, ${displayValue(property.state)}` : ''}</td>
+                <td className="max-w-56 px-3 py-3">{displayValue(property.location)}{property.lga ? `, ${displayValue(property.lga)}` : ''}{property.state ? `, ${displayValue(property.state)}` : ''}</td>
                 <td className="whitespace-nowrap px-3 py-3 capitalize">{displayValue(property.type)} · {displayValue(property.status)}</td>
                 <td className="whitespace-nowrap px-3 py-3">{displayPrice(property.price)}{property.priceLabel ? ` ${displayValue(property.priceLabel)}` : ''}</td>
                 <td className="whitespace-nowrap px-3 py-3">{displayValue(property.bqRooms)}</td>

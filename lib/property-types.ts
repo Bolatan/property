@@ -48,6 +48,8 @@ export interface Property {
   title: string;
   location: string;
   state: string;
+  /** Optional website-only Local Government Area. Not sent to CRM. */
+  lga?: string | null;
   type: StoredPropertyType;
   status: 'for-sale' | 'rent' | 'sold' | 'lease';
   listingStatus?: 'draft' | 'pending' | 'available' | 'sold' | 'rented' | 'withdrawn' | 'suspended';
