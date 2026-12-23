@@ -21,10 +21,15 @@ test('hero uses three distinct local Lagos video/poster pairs', () => {
   for (const attr of ['autoPlay', 'muted', 'loop', 'playsInline']) assert.ok(component.includes(attr));
 });
 
-test('insights use three local Lagos images with descriptive alt text and credits', () => {
+test('insights use three local Nigerian images with descriptive alt text and credits', () => {
   const homepage = read('app/page.tsx');
-  const images = [...homepage.matchAll(/'([^']*\/insights\/lagos-[a-z-]+\.jpg)'/g)].map(match => match[1]);
+  const images = [...homepage.matchAll(/'([^']*\/insights\/(?:lagos|southwest)-[a-z-]+\.jpg)'/g)].map(match => match[1]);
   assert.equal(new Set(images).size, 3);
+  assert.ok(images.includes('/insights/southwest-oil-palm-plantation.jpg'));
+  assert.ok(!homepage.includes('/insights/lagos-palm-oil-market.jpg'));
+  assert.match(homepage, /Oil palm plantation at Obafemi Awolowo University, Ile-Ife, Osun State/);
+  assert.match(homepage, /OAU_Palm_farm.jpg/);
+  assert.match(homepage, /CC BY-SA 2.0/);
   for (const image of images) assert.equal(readFileSync(asset(image)).subarray(0, 2).toString('hex'), 'ffd8');
   assert.equal((homepage.match(/imageAlt:/g) || []).length, 3);
   assert.equal((homepage.match(/imageCredit:/g) || []).length, 3);
