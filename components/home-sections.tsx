@@ -17,6 +17,8 @@ interface Insight {
   title: string;
   excerpt: string;
   image: string;
+  imageAlt: string;
+  imageCredit?: { author: string; source: string; license: string; licenseUrl: string };
 }
 
 const stepIcons = {
@@ -156,7 +158,7 @@ export default function HomeSections({
                 {/* eslint-disable-next-line @next/next/no-img-element */}
                 <img
                   src={imgSrc(a.image)}
-                  alt={a.title}
+                  alt={a.imageAlt}
                   className="h-full w-full object-cover transition-transform duration-500 group-hover:scale-105"
                   loading="lazy"
                 />
@@ -171,6 +173,13 @@ export default function HomeSections({
                 <p className="mt-3 line-clamp-2 text-sm leading-relaxed text-muted-foreground">
                   {a.excerpt}
                 </p>
+                {a.imageCredit && (
+                  <p className="mt-3 text-[11px] leading-snug text-muted-foreground">
+                    Illustrative Lagos photo: <a href={a.imageCredit.source} className="underline" target="_blank" rel="noreferrer">{a.imageCredit.author}</a>
+                    {' · '}<a href={a.imageCredit.licenseUrl} className="underline" target="_blank" rel="noreferrer">{a.imageCredit.license}</a>
+                    {' · cropped for display'}
+                  </p>
+                )}
               </div>
             </article>
           ))}
