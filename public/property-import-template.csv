@@ -1,2 +1,2 @@
 title,location,state,lga,type,status,listingStatus,price,priceLabel,bedrooms,bqRooms,bathrooms,parkingSpaces,areaSqm,image,images,virtualTourUrl,description,featured
-"Sample 3 Bedroom Flat","Lekki Phase 1","Lagos","Eti-Osa",flat,for-sale,available,85000000,,3,1,3,2,180,https://example.com/property-main.jpg,https://example.com/property-2.jpg|https://example.com/property-3.jpg,,"Example listing only - replace the details and image URLs before importing.",false
+"Sample 3 Bedroom Flat","Lekki Phase 1","Lagos","Eti-Osa",flat,for-sale,,85000000,,3,1,3,2,180,,,,"Example listing only - replace the details; image and gallery URLs are optional.",false

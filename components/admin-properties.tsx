@@ -11,7 +11,7 @@ import AdminPropertyCsvImport from '@/components/admin-property-csv-import';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { IMAGE_TYPES, uploadPropertyMedia, validateMediaFiles } from '@/lib/property-media-client';
-import { PROPERTY_UPLOAD_PLACEHOLDER } from '@/lib/property-upload-placeholder';
+import { PROPERTY_UPLOAD_PLACEHOLDER, PROPERTY_CSV_PLACEHOLDER, isPropertyPlaceholder } from '@/lib/property-upload-placeholder';
 import StateLgaFields from '@/components/state-lga-fields';
 import { PROPERTY_CATEGORIES, normalizePropertyType, propertyCategoryLabel, type Property, type PropertyMedia } from '@/lib/property-types';
 
@@ -119,7 +119,7 @@ export default function AdminProperties() {
     try {
       validateMediaFiles(next, mode && mode !== 'new' ? mode.media || [] : [], true);
       setSelectedPhotos(next);
-      if (!coverFile && (!coverUrl || coverUrl === PROPERTY_UPLOAD_PLACEHOLDER)) setCoverFile(next[0] || null);
+      if (!coverFile && (!coverUrl || isPropertyPlaceholder(coverUrl))) setCoverFile(next[0] || null);
       setActionError('');
     } catch (error) { setActionError(error instanceof Error ? error.message : 'Invalid image selection.'); }
   }
@@ -127,7 +127,7 @@ export default function AdminProperties() {
   function removeSelectedPhoto(file: File) {
     const next = selectedPhotos.filter(item => item !== file);
     setSelectedPhotos(next);
-    if (coverFile === file) setCoverFile(!coverUrl || coverUrl === PROPERTY_UPLOAD_PLACEHOLDER ? next[0] || null : null);
+    if (coverFile === file) setCoverFile(!coverUrl || isPropertyPlaceholder(coverUrl) ? next[0] || null : null);
   }
 
   async function saveProperty(event: FormEvent<HTMLFormElement>) {
@@ -162,7 +162,7 @@ export default function AdminProperties() {
     };
     const originalMode = mode;
     const photos = [...selectedPhotos];
-    const chosenCover = coverFile || ((!payload.image || payload.image === PROPERTY_UPLOAD_PLACEHOLDER) ? photos[0] : undefined);
+    const chosenCover = coverFile || ((!payload.image || isPropertyPlaceholder(payload.image)) ? photos[0] : undefined);
     if (!payload.image && !chosenCover) { setActionError('Choose a cover image from your device or enter an image URL.'); return; }
     if (payload.image === PROPERTY_UPLOAD_PLACEHOLDER && !chosenCover && payload.listingStatus !== 'draft') {
       setActionError('Choose a real cover image before publishing this draft.'); return;
@@ -312,8 +312,9 @@ export default function AdminProperties() {
           <div><h3 id="device-photo-heading" className="font-semibold">Property images</h3><p className="mt-1 text-sm text-muted-foreground">Choose multiple photos from your device, or supply an image URL. JPEG, PNG, WebP and AVIF, up to 20 MB per photo.</p></div>
           <Input type="file" id="device-photos" aria-label="Choose property images from device" accept={IMAGE_TYPES} multiple onChange={event => { selectPhotos(Array.from(event.currentTarget.files || [])); event.currentTarget.value = ''; }} />
           {selectedPhotos.length > 0 && <div className="grid grid-cols-2 gap-3 md:grid-cols-3">{selectedPhotos.map((file, index) => <SelectedPhoto key={file.name + file.size + file.lastModified} file={file} index={index} cover={coverFile === file} onCover={() => setCoverFile(file)} onRemove={() => removeSelectedPhoto(file)} disabled={busy || mediaBusy} />)}</div>}
-          <Field label="Primary image URL or site path (optional when selecting a cover photo)" id="image"><Input id="image" name="image" maxLength={1000} value={coverUrl === PROPERTY_UPLOAD_PLACEHOLDER ? '' : coverUrl} onChange={event => { setCoverUrl(event.target.value); if (event.target.value.trim()) setCoverFile(null); }} placeholder="https://… or /images/property.jpg" /></Field>
-          {coverUrl && coverFile && <Button type="button" variant="outline" size="sm" onClick={() => setCoverFile(null)}>Keep current URL as cover</Button>}
+          <Field label="Primary image URL or site path (optional when selecting a cover photo)" id="image"><Input id="image" name="image" maxLength={1000} value={isPropertyPlaceholder(coverUrl) ? '' : coverUrl} onChange={event => { setCoverUrl(event.target.value); if (event.target.value.trim()) setCoverFile(null); }} placeholder="https://… or /images/property.jpg" /></Field>
+          {coverUrl === PROPERTY_CSV_PLACEHOLDER && <p className="text-sm text-muted-foreground">Property photos are pending. Select photos from your device or enter a cover URL to replace the placeholder when saving.</p>}
+          {coverUrl && !isPropertyPlaceholder(coverUrl) && coverFile && <Button type="button" variant="outline" size="sm" onClick={() => setCoverFile(null)}>Keep current URL as cover</Button>}
           <Field label="Gallery image URLs (one per line, optional)" id="images"><textarea id="images" name="images" rows={3} maxLength={12000} value={galleryUrls} onChange={event => setGalleryUrls(event.target.value)} className="rounded-md border border-input bg-background px-3 py-2 text-sm leading-relaxed" /></Field>
           {uploadProgress && <p role="status" className="text-sm text-primary">{uploadProgress}</p>}
         </section>
