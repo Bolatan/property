@@ -29,6 +29,17 @@ export function propertyCategoryLabel(value: unknown): string {
   return category ? category[0].toUpperCase() + category.slice(1) : 'Unknown category';
 }
 
+/** Share the same category URLs between navigation and the listings page. */
+export function propertyCategoryHref(category: PropertyCategory): string {
+  return `/properties?category=${category}`;
+}
+
+export function filterPropertiesByCategory<T extends { type: StoredPropertyType }>(
+  properties: T[], category: PropertyCategory | undefined
+): T[] {
+  return category ? properties.filter(property => normalizePropertyType(property.type) === category) : properties;
+}
+
 export interface Property {
   _id: string;
   listingId?: string;

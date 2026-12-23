@@ -4,14 +4,19 @@ import Link from 'next/link';
 import { useEffect, useRef, useState } from 'react';
 import { ChevronDown, Menu, Phone, UserCircle, X } from 'lucide-react';
 import { Button } from '@/components/ui/button';
+import { PROPERTY_CATEGORIES, propertyCategoryHref, propertyCategoryLabel } from '@/lib/property-types';
 
 const aboutSublinks = [
   { href: '/team', label: 'Our Team' },
   { href: '/#contact', label: 'Contact' },
 ];
 
+const propertySublinks = PROPERTY_CATEGORIES.map(category => ({
+  href: propertyCategoryHref(category),
+  label: propertyCategoryLabel(category),
+}));
+
 const links = [
-  { href: '/properties', label: 'Properties' },
   { href: '/oil-palm-investment', label: 'Oil Palm Investment' },
   { href: '/blog', label: 'Blog' },
   { href: '/#how-it-works', label: 'How It Works' },
@@ -21,6 +26,31 @@ const links = [
 export default function SiteHeader() {
   const [scrolled, setScrolled] = useState(false);
   const [open, setOpen] = useState(false);
+  const [propertiesHover, setPropertiesHover] = useState(false);
+  const [propertiesPinned, setPropertiesPinned] = useState(false);
+  const propertiesOpen = propertiesHover || propertiesPinned;
+  const [mobilePropertiesOpen, setMobilePropertiesOpen] = useState(false);
+  const propertiesRef = useRef<HTMLDivElement>(null);
+  const propertiesToggleRef = useRef<HTMLButtonElement>(null);
+  const closeMobile = () => { setOpen(false); setMobilePropertiesOpen(false); };
+  useEffect(() => {
+    if (!propertiesOpen) return;
+    const outside = (event: PointerEvent) => {
+      if (!propertiesRef.current?.contains(event.target as Node)) { setPropertiesHover(false); setPropertiesPinned(false); }
+    };
+    const escape = (event: KeyboardEvent) => {
+      if (event.key !== 'Escape') return;
+      const focusWasInside = propertiesRef.current?.contains(document.activeElement);
+      setPropertiesHover(false); setPropertiesPinned(false);
+      if (focusWasInside) propertiesToggleRef.current?.focus();
+    };
+    document.addEventListener('pointerdown', outside);
+    document.addEventListener('keydown', escape);
+    return () => {
+      document.removeEventListener('pointerdown', outside);
+      document.removeEventListener('keydown', escape);
+    };
+  }, [propertiesOpen]);
   // Hover opens the About menu temporarily; a click pins it open so the click can't cancel the hover.
   const [aboutHover, setAboutHover] = useState(false);
   const [aboutPinned, setAboutPinned] = useState(false);
@@ -60,6 +90,37 @@ export default function SiteHeader() {
           </svg>
         </Link>
         <nav aria-label="Main navigation" className="hidden items-center gap-5 xl:flex">
+          <div
+            ref={propertiesRef}
+            className="relative"
+            onPointerEnter={(event) => { if (event.pointerType === 'mouse') setPropertiesHover(true); }}
+            onPointerLeave={(event) => {
+              if (event.pointerType === 'mouse' && !propertiesRef.current?.contains(document.activeElement)) setPropertiesHover(false);
+            }}
+            onBlur={(event) => {
+              if (!event.currentTarget.contains(event.relatedTarget)) { setPropertiesHover(false); setPropertiesPinned(false); }
+            }}
+          >
+            <div className="flex items-center gap-1">
+              <Link href="/properties" onClick={() => { setPropertiesHover(false); setPropertiesPinned(false); }} className="text-sm font-medium text-foreground transition hover:text-accent">Properties</Link>
+              <button
+                ref={propertiesToggleRef}
+                type="button"
+                aria-label="Properties submenu"
+                aria-expanded={propertiesOpen}
+                aria-controls="desktop-property-categories"
+                onClick={() => { if (propertiesPinned) { setPropertiesPinned(false); setPropertiesHover(false); } else setPropertiesPinned(true); }}
+                className="flex items-center rounded p-1 text-foreground transition hover:text-accent focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+              >
+                <ChevronDown aria-hidden="true" className={`h-3.5 w-3.5 transition-transform ${propertiesOpen ? 'rotate-180' : ''}`} />
+              </button>
+            </div>
+            <div id="desktop-property-categories" hidden={!propertiesOpen} className="absolute left-0 top-full w-44 pt-2">
+              <ul className="overflow-hidden rounded-xl border border-border bg-card py-1 shadow-lg">
+                {propertySublinks.map(sub => <li key={sub.href}><Link href={sub.href} onClick={() => { setPropertiesHover(false); setPropertiesPinned(false); }} className="block px-4 py-2.5 text-sm text-foreground transition hover:bg-muted hover:text-accent focus-visible:bg-muted">{sub.label}</Link></li>)}
+              </ul>
+            </div>
+          </div>
           {links.map((link) => <Link key={link.href} href={link.href} className="text-sm font-medium text-foreground transition hover:text-accent">{link.label}</Link>)}
           <div
             ref={aboutRef}
@@ -100,13 +161,20 @@ export default function SiteHeader() {
           <Button asChild variant="ghost" className="rounded-full"><Link href="/account"><UserCircle className="mr-2 h-4 w-4" />Account</Link></Button>
           <Button asChild className="rounded-full bg-primary px-5 hover:bg-primary/90"><a href="https://wa.me/2340000000000" target="_blank" rel="noreferrer"><Phone className="mr-2 h-4 w-4" />Talk to Us</a></Button>
         </div>
-        <button className="p-2 xl:hidden" onClick={() => setOpen(!open)} aria-label={open ? 'Close menu' : 'Open menu'} aria-expanded={open}>{open ? <X className="h-6 w-6" /> : <Menu className="h-6 w-6" />}</button>
+        <button className="p-2 xl:hidden" onClick={() => { if (open) closeMobile(); else setOpen(true); }} aria-label={open ? 'Close menu' : 'Open menu'} aria-expanded={open}>{open ? <X className="h-6 w-6" /> : <Menu className="h-6 w-6" />}</button>
       </div>
       {open && <div className="max-h-[calc(100vh-4rem)] overflow-y-auto border-t bg-background px-4 pb-6 pt-3 text-foreground xl:hidden">
-        {links.map((link) => <Link key={link.href} href={link.href} onClick={() => setOpen(false)} className="block py-3 text-base font-medium">{link.label}</Link>)}
-        <Link href="/#about" onClick={() => setOpen(false)} className="block py-3 text-base font-medium">About</Link>
-        {aboutSublinks.map((sub) => <Link key={sub.href} href={sub.href} onClick={() => setOpen(false)} className="block py-2 pl-3 text-base font-medium text-muted-foreground">{sub.label}</Link>)}
-        <Link href="/account" onClick={() => setOpen(false)} className="block py-3 text-base font-medium">Account / Dashboard</Link>
+        <div className="flex items-center justify-between">
+          <Link href="/properties" onClick={closeMobile} className="flex-1 py-3 text-base font-medium">Properties</Link>
+          <button type="button" onClick={() => setMobilePropertiesOpen(value => !value)} aria-expanded={mobilePropertiesOpen} aria-controls="mobile-property-categories" aria-label="Properties submenu" className="rounded p-3 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"><ChevronDown aria-hidden="true" className={`h-5 w-5 transition-transform ${mobilePropertiesOpen ? 'rotate-180' : ''}`} /></button>
+        </div>
+        <ul id="mobile-property-categories" hidden={!mobilePropertiesOpen} className="border-l border-border pl-3">
+          {propertySublinks.map(sub => <li key={sub.href}><Link href={sub.href} onClick={closeMobile} className="block py-3 pl-3 text-base font-medium text-muted-foreground hover:text-accent">{sub.label}</Link></li>)}
+        </ul>
+        {links.map((link) => <Link key={link.href} href={link.href} onClick={closeMobile} className="block py-3 text-base font-medium">{link.label}</Link>)}
+        <Link href="/#about" onClick={closeMobile} className="block py-3 text-base font-medium">About</Link>
+        {aboutSublinks.map((sub) => <Link key={sub.href} href={sub.href} onClick={closeMobile} className="block py-2 pl-3 text-base font-medium text-muted-foreground">{sub.label}</Link>)}
+        <Link href="/account" onClick={closeMobile} className="block py-3 text-base font-medium">Account / Dashboard</Link>
         <Button asChild className="mt-3 w-full rounded-full bg-primary"><a href="https://wa.me/2340000000000" target="_blank" rel="noreferrer">Talk to Us</a></Button>
       </div>}
     </header>
