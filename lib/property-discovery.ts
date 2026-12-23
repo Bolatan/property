@@ -35,7 +35,7 @@ export function propertyLocationOptions(rows: LocationListing[], category?: Prop
     if (!isPublicListing(row) || (category && normalizePropertyType(row.type) !== category)) continue;
     for (const option of optionsFor(row)) if (!options.has(option.value)) options.set(option.value, option);
   }
-  return [...options.values()].sort((a,b) => a.kind === b.kind ? a.label.localeCompare(b.label) : a.kind === 'state' ? -1 : 1);
+  return Array.from(options.values()).sort((a,b) => a.kind === b.kind ? a.label.localeCompare(b.label) : a.kind === 'state' ? -1 : 1);
 }
 
 export function categoryLocationOptions(rows: LocationListing[]): CategoryLocations {
