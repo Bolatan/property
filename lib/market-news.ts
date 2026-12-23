@@ -1,15 +1,16 @@
 import { SaxesParser } from 'saxes';
+import { articlePreviewImage, embeddedStoryImage, storyImageUrl } from './market-news-images';
 import { NEWS_MAX_STALE_MS, NEWS_REFRESH_MS, type MarketArticle, type MarketNews } from './market-news-types';
 
-export type FeedSource = { name: string; url: string; hosts: readonly string[] };
+export type FeedSource = { name: string; url: string; hosts: readonly string[]; imageHosts?: readonly string[] };
 
 // Direct publisher RSS feeds only. No aggregator restricted to personal use.
 export const MARKET_FEEDS: readonly FeedSource[] = [
   { name: 'Housing TV Africa', url: 'https://www.housingtvafrica.com/housing-news/feed/', hosts: ['www.housingtvafrica.com', 'housingtvafrica.com'] },
-  { name: 'The Punch', url: 'https://rss.punchng.com/v1/category/latest_news', hosts: ['punchng.com', 'www.punchng.com'] },
-  { name: 'Nairametrics', url: 'https://nairametrics.com/feed/', hosts: ['nairametrics.com', 'www.nairametrics.com'] },
-  { name: 'BusinessDay', url: 'https://businessday.ng/feed/', hosts: ['businessday.ng', 'www.businessday.ng'] },
-  { name: 'Vanguard', url: 'https://www.vanguardngr.com/category/homes-property/feed/', hosts: ['www.vanguardngr.com', 'vanguardngr.com'] },
+  { name: 'The Punch', url: 'https://rss.punchng.com/v1/category/latest_news', hosts: ['punchng.com', 'www.punchng.com'], imageHosts: ['cdn.punchng.com'] },
+  { name: 'Nairametrics', url: 'https://nairametrics.com/feed/', hosts: ['nairametrics.com', 'www.nairametrics.com'], imageHosts: ['cdn.nairametrics.com'] },
+  { name: 'BusinessDay', url: 'https://businessday.ng/feed/', hosts: ['businessday.ng', 'www.businessday.ng'], imageHosts: ['cdn.businessday.ng'] },
+  { name: 'Vanguard', url: 'https://www.vanguardngr.com/category/homes-property/feed/', hosts: ['www.vanguardngr.com', 'vanguardngr.com'], imageHosts: ['cdn.vanguardngr.com'] },
 ];
 
 const MAX_FEED_BYTES = 512_000;
@@ -19,7 +20,8 @@ const TOPIC = /\b(?:real[\s-]+estate|housing|mortgages?|home[\s-]?ownership|prop
 const LOCAL = /\b(?:Nigeria(?:n|ns)?|Abia|Adamawa|Akwa Ibom|Anambra|Bauchi|Bayelsa|Benue|Borno|Cross River|Delta State|Ebonyi|Edo|Ekiti|Enugu|Gombe|Imo|Jigawa|Kaduna|Kano|Katsina|Kebbi|Kogi|Kwara|Lagos|Nasarawa|Niger State|Ogun|Ondo|Osun|Oyo|Plateau State|Rivers State|Sokoto|Taraba|Yobe|Zamfara|Abuja|FCT|Ibadan|Abeokuta|Lekki|Ikoyi|Ajah|Port Harcourt|Federal Housing Authority|Federal Mortgage Bank)\b/i;
 const FOREIGN = /\b(?:Egypt|Ghana|Kenya|South Africa|Morocco|Saudi Arabia|Makkah|Dubai|United Arab Emirates|London|United Kingdom|United States|Malaysia|Canada|Australia|China|India)\b/i;
 
-type RawItem = { title?: string; link?: string; pubDate?: string; description?: string; category?: string };
+type RawField = 'title' | 'link' | 'pubDate' | 'description' | 'content:encoded';
+type RawItem = Partial<Record<RawField, string>> & { media: string[]; thumbnails: string[] };
 
 function plainText(value = ''): string {
   // XML entities are decoded by saxes. Remove HTML from CDATA/escaped markup,
@@ -54,7 +56,12 @@ function normalize(item: RawItem, source: FeedSource, now: number): MarketArticl
   const timestamp = Date.parse(item.pubDate ?? '');
   if (!Number.isFinite(timestamp) || timestamp > now + 5 * 60 * 1000 || timestamp < now - MAX_AGE_MS) return null;
   const url = canonicalArticleUrl(item.link ?? '', source);
-  return url ? { title, url, source: source.name, publishedAt: new Date(timestamp).toISOString() } : null;
+  if (!url) return null;
+  const imageUrl = item.media.map(candidate => storyImageUrl(candidate, url, source)).find(Boolean)
+    || embeddedStoryImage(item.description || '', url, source)
+    || embeddedStoryImage(item['content:encoded'] || '', url, source)
+    || item.thumbnails.map(candidate => storyImageUrl(candidate, url, source)).find(Boolean);
+  return { title, url, source: source.name, publishedAt: new Date(timestamp).toISOString(), ...(imageUrl ? { imageUrl } : {}) };
 }
 
 export function parseMarketFeed(xml: string, source: FeedSource, now = Date.now()): MarketArticle[] {
@@ -64,7 +71,7 @@ export function parseMarketFeed(xml: string, source: FeedSource, now = Date.now(
   let root = '';
   let itemDepth = 0;
   let current: RawItem | null = null;
-  let field: keyof RawItem | null = null;
+  let field: RawField | null = null;
   const results: MarketArticle[] = [];
   parser.on('doctype', () => { throw new Error('RSS DTDs are not permitted'); });
   parser.on('error', error => { throw error; });
@@ -72,13 +79,26 @@ export function parseMarketFeed(xml: string, source: FeedSource, now = Date.now(
     depth++;
     if (depth === 1) root = tag.name;
     if (root !== 'rss') return;
-    if (tag.name === 'item' && depth === 3) { current = {}; itemDepth = depth; }
+    if (tag.name === 'item' && depth === 3) { current = { media: [], thumbnails: [] }; itemDepth = depth; }
     else if (current && depth === itemDepth + 1) {
-      field = (['title', 'link', 'pubDate', 'description', 'category'].includes(tag.name) ? tag.name : null) as keyof RawItem | null;
+      field = (['title', 'link', 'pubDate', 'description', 'content:encoded'].includes(tag.name) ? tag.name : null) as RawField | null;
+    }
+    if (current && depth > itemDepth && !field) {
+      const attrs = tag.attributes;
+      const isImage = /^image\//i.test(attrs.type || '') || attrs.medium === 'image';
+      const width = Number(attrs.width), height = Number(attrs.height);
+      const usableSize = !(width > 0 && width < 100) && !(height > 0 && height < 100);
+      if (attrs.url && usableSize) {
+        if (tag.name === 'media:thumbnail' && current.thumbnails.length < 20) current.thumbnails.push(attrs.url);
+        if ((tag.name === 'media:content' && (isImage || (!attrs.type && !attrs.medium))) ||
+            (tag.name === 'enclosure' && isImage)) {
+          if (current.media.length < 20) current.media.push(attrs.url);
+        }
+      }
     }
   });
   const append = (value: string) => {
-    if (current && field) current[field] = ((current[field] ?? '') + value).slice(0, 6000);
+    if (current && field) current[field] = ((current[field] ?? '') + value).slice(0, field === 'content:encoded' || field === 'description' ? 48000 : 6000);
   };
   parser.on('text', append);
   parser.on('cdata', append);
@@ -141,12 +161,55 @@ export async function fetchMarketFeed(source: FeedSource, now: number, request: 
   } finally { clearTimeout(timer); }
 }
 
+// Only look up missing images for the three selected stories, not every feed entry.
+export async function fetchStoryPreview(article: MarketArticle, source: FeedSource, request: typeof fetch = fetch): Promise<string | undefined> {
+  const url = canonicalArticleUrl(article.url, source);
+  if (!url) return;
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), 2500);
+  try {
+    const response = await request(url, {
+      signal: controller.signal, cache: 'no-store', redirect: 'error',
+      headers: { Accept: 'text/html', 'User-Agent': 'OiK-Investment-NewsReader/1.0' },
+    });
+    if (!response.ok || !response.body || !/^text\/html\b/i.test(response.headers.get('content-type') || '')) return;
+    const reader = response.body.getReader();
+    const decoder = new TextDecoder();
+    let html = '', size = 0;
+    try {
+      while (size < 256_000) {
+        const { done, value } = await reader.read();
+        if (done) break;
+        const chunk = value.subarray(0, 256_000 - size);
+        size += chunk.byteLength;
+        html += decoder.decode(chunk, { stream: true });
+        if (/<\/head\s*>/i.test(html)) break;
+      }
+      html += decoder.decode();
+      return articlePreviewImage(html, url, source);
+    } finally {
+      void reader.cancel().catch(() => {});
+      reader.releaseLock();
+    }
+  } catch { return; } finally { clearTimeout(timer); }
+}
+
+export async function enrichMarketArticles(articles: MarketArticle[], sources: readonly FeedSource[] = MARKET_FEEDS): Promise<MarketArticle[]> {
+  return Promise.all(articles.map(async article => {
+    if (article.imageUrl) return article;
+    const source = sources.find(feed => feed.name === article.source);
+    const imageUrl = source ? await fetchStoryPreview(article, source) : undefined;
+    return imageUrl ? { ...article, imageUrl } : article;
+  }));
+}
+
 // Single-flight cache per server instance; API also uses CDN caching.
 // Never mark old cached articles as newly published or invent fallback news.
 export function createMarketNewsLoader(
   sources: readonly FeedSource[] = MARKET_FEEDS,
   readFeed = fetchMarketFeed,
   clock = Date.now,
+  enrich = enrichMarketArticles,
 ) {
   let lastGood: MarketNews | null = null;
   let checked: MarketNews | null = null;
@@ -160,7 +223,8 @@ export function createMarketNewsLoader(
       const outcomes = await Promise.allSettled(sources.map(source => readFeed(source, now)));
       const articles = selectMarketArticles(outcomes.flatMap(outcome => outcome.status === 'fulfilled' ? outcome.value : []));
       if (articles.length) {
-        checked = { articles, checkedAt: new Date(now).toISOString(), status: 'fresh' };
+        const enriched = await enrich(articles, sources).catch(() => articles);
+        checked = { articles: enriched, checkedAt: new Date(now).toISOString(), status: 'fresh' };
         lastGood = checked;
         nextAttempt = now + NEWS_REFRESH_MS;
       } else {

@@ -1,15 +1,30 @@
 'use client';
 
 import { useEffect, useState } from 'react';
-import { ArrowUpRight } from 'lucide-react';
+import { ArrowUpRight, ImageOff } from 'lucide-react';
 import Link from 'next/link';
-import { NEWS_MAX_STALE_MS, NEWS_REFRESH_MS, type MarketNews } from '@/lib/market-news-types';
+import { NEWS_MAX_STALE_MS, NEWS_REFRESH_MS, type MarketNews, type MarketArticle } from '@/lib/market-news-types';
 
-// Locally hosted generic property visuals, not photographs from the stories.
-const images = ['/insights/seyi1.webp', '/hero/lagos-residential.jpg', '/insights/seyi2.webp'];
 const formatDate = (value: string) => new Intl.DateTimeFormat('en-NG', {
   day: 'numeric', month: 'short', year: 'numeric', timeZone: 'Africa/Lagos',
 }).format(new Date(value));
+
+function StoryImage({ article }: { article: MarketArticle }) {
+  const [failed, setFailed] = useState(false);
+  return (
+    <div className="aspect-[16/10] overflow-hidden bg-muted">
+      {article.imageUrl && !failed ? (
+        /* eslint-disable-next-line @next/next/no-img-element */
+        <img src={article.imageUrl} alt="" className="h-full w-full object-cover motion-image" loading="lazy" decoding="async" referrerPolicy="no-referrer" onError={() => setFailed(true)} />
+      ) : (
+        <div className="flex h-full flex-col items-center justify-center gap-2 text-sm text-muted-foreground">
+          <ImageOff className="h-8 w-8" aria-hidden="true" />
+          <span>Image unavailable</span>
+        </div>
+      )}
+    </div>
+  );
+}
 
 export default function NewsInsights() {
   const [news, setNews] = useState<MarketNews | null>(null);
@@ -58,13 +73,13 @@ export default function NewsInsights() {
       <div className="animate-fade-up mb-12 text-center">
         <p className="text-sm font-semibold uppercase tracking-widest text-accent">Latest from the market</p>
         <h2 id="market-news-title" className="mt-3 font-display text-4xl font-medium sm:text-5xl">News &amp; Insights</h2>
-        <p className="mt-4 text-sm text-muted-foreground">Nigerian real estate, housing and mortgage headlines. Images are illustrative.</p>
+        <p className="mt-4 text-sm text-muted-foreground">Nigerian real estate, housing and mortgage headlines.</p>
       </div>
       {!news ? (
         <>
           <p role="status" className="sr-only">Loading news headlines</p>
           <div className="grid gap-8 md:grid-cols-3" aria-hidden="true">
-            {images.map(image => <div key={image} className="overflow-hidden rounded-sm border border-border bg-card motion-safe:animate-pulse">
+            {[0, 1, 2].map(i => <div key={i} className="overflow-hidden rounded-sm border border-border bg-card motion-safe:animate-pulse">
               <div className="aspect-[16/10] bg-muted" />
               <div className="space-y-3 p-6"><div className="h-3 w-1/3 bg-muted" /><div className="h-5 w-full bg-muted" /><div className="h-5 w-3/4 bg-muted" /></div>
             </div>)}
@@ -76,10 +91,7 @@ export default function NewsInsights() {
             {news.articles.slice(0, 3).map((article, i) => (
               <article key={article.url} className={`animate-fade-up reveal-delay-${i + 1} group overflow-hidden rounded-sm border border-border bg-card transition-colors hover:border-accent`}>
                 <a href={article.url} target="_blank" rel="noopener noreferrer" className="flex h-full flex-col focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset">
-                  <div className="aspect-[16/10] overflow-hidden bg-muted">
-                    {/* eslint-disable-next-line @next/next/no-img-element */}
-                    <img src={images[i]} alt="" className="h-full w-full object-cover motion-image" loading="lazy" />
-                  </div>
+                  <StoryImage key={article.imageUrl || article.url} article={article} />
                   <div className="flex flex-1 flex-col p-6">
                     <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-muted-foreground">
                       <span className="font-semibold uppercase tracking-wider text-accent">{article.source}</span>
