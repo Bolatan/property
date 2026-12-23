@@ -16,7 +16,7 @@ const CSV_COLUMNS = [
   'bedrooms', 'bqRooms', 'bathrooms', 'parkingSpaces', 'areaSqm', 'image', 'images', 'virtualTourUrl',
   'description', 'featured',
 ] as const;
-const REQUIRED_COLUMNS = ['title', 'location', 'state', 'type', 'status', 'price', 'areaSqm', 'image', 'description'];
+const REQUIRED_COLUMNS = ['title', 'location', 'state', 'type', 'status', 'price', 'areaSqm', 'description'];
 const MAX_FILE_BYTES = 1_000_000;
 const MAX_ROWS = 200;
 
@@ -92,7 +92,7 @@ function splitCsv(text: string): CsvLine[] {
   return lines;
 }
 
-function parseCsv(text: string): CsvRecord[] {
+export function parseCsv(text: string): CsvRecord[] {
   const lines = splitCsv(text);
   if (lines.length < 2) throw new Error('The CSV needs a header row and at least one property row.');
 
@@ -133,7 +133,7 @@ function parseCsv(text: string): CsvRecord[] {
       status: (raw.status || '').toLowerCase(),
       price: number('price'),
       areaSqm: number('areaSqm'),
-      image: raw.image || '',
+      ...(raw.image ? { image: raw.image } : {}),
       description: raw.description || '',
     };
     // Blank optional values are omitted so updates preserve existing values.
@@ -268,7 +268,7 @@ export default function AdminPropertyCsvImport({ onClose, onImported }: { onClos
     </div>
 
     <div className="mt-5 flex flex-col gap-4 rounded-xl border bg-muted/30 p-4 sm:flex-row sm:items-end sm:justify-between">
-      <div className="min-w-0 flex-1"><label htmlFor="property-csv-file" className="text-sm font-medium">Choose a property CSV</label><Input ref={inputRef} id="property-csv-file" className="mt-2" type="file" accept=".csv,text/csv" disabled={isWorking} onChange={(event) => void selectFile(event.currentTarget.files?.[0])} /><p className="mt-2 text-sm leading-relaxed text-muted-foreground">Required: title, location, state, type, status, price, areaSqm, image, description. Optional lga must belong to the supplied state. Categories: house/plot/flat/commercial (legacy land/apartment accepted); status: for-sale/rent/lease. Use plain numbers for price and area; image must be an HTTPS URL or site path. For new listings, optional numbers default to 0 except bqRooms, which is unspecified when blank. Use 0 for no BQ, or a whole number up to 1000. listingStatus defaults to available. Blank optional cells preserve existing values on update. featured accepts true/false or yes/no. Separate gallery image URLs with |.</p></div>
+      <div className="min-w-0 flex-1"><label htmlFor="property-csv-file" className="text-sm font-medium">Choose a property CSV</label><Input ref={inputRef} id="property-csv-file" className="mt-2" type="file" accept=".csv,text/csv" disabled={isWorking} onChange={(event) => void selectFile(event.currentTarget.files?.[0])} /><p className="mt-2 text-sm leading-relaxed text-muted-foreground">Required: title, location, state, type, status, price, areaSqm, description. Optional lga must belong to the supplied state. Categories: house/plot/flat/commercial (legacy land/apartment accepted); status: for-sale/rent/lease. Use plain numbers for price and area. The image column can be omitted or left blank; supplied URLs must be HTTPS or site-relative paths. A new listing without a cover uses the first gallery image, if available, or is saved as a draft until a cover is added. For new listings, optional numbers default to 0 except bqRooms, which is unspecified when blank. Use 0 for no BQ, or a whole number up to 1000. listingStatus defaults to available when a cover is supplied. Blank optional cells preserve existing values on update. featured accepts true/false or yes/no. Separate gallery image URLs with |.</p></div>
       <a href="/property-import-template.csv" download className="inline-flex min-h-10 shrink-0 items-center justify-center gap-2 rounded-md border border-input bg-background px-4 py-2 text-sm font-medium text-foreground transition-colors hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2"><FileDown aria-hidden="true" size={16} /> Download CSV template</a>
     </div>
 

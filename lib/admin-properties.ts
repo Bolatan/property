@@ -22,7 +22,7 @@ function safeMediaPath(value: unknown): value is string {
   }
 }
 
-export function validateAdminProperty(value: unknown): { property?: PropertyDoc; error?: string } {
+export function validateAdminProperty(value: unknown, options: { allowMissingImage?: boolean } = {}): { property?: PropertyDoc; error?: string } {
   if (!isPlainObject(value)) return { error: 'Property details are required.' };
   const requiredText = ['title', 'location', 'state', 'description'];
   if (requiredText.some((key) => typeof value[key] !== 'string' || !String(value[key]).trim())) {
@@ -48,8 +48,12 @@ export function validateAdminProperty(value: unknown): { property?: PropertyDoc;
   if (bqRooms !== undefined && bqRooms !== null && (typeof bqRooms !== 'number' || !Number.isInteger(bqRooms) || bqRooms < 0 || bqRooms > 1000)) {
     return { error: 'Boys’ Quarters (BQ) must be a whole number from 0 to 1000, or left blank.' };
   }
-  if (!safeMediaPath(value.image)) return { error: 'Use an HTTPS image URL or a site-relative image path.' };
-  if (value.image.trim() === PROPERTY_UPLOAD_PLACEHOLDER && value.listingStatus !== 'draft') return { error: 'Choose a real cover image before publishing this draft.' };
+  const missingImage = value.image === undefined || value.image === null || (typeof value.image === 'string' && !value.image.trim());
+  const image = options.allowMissingImage && missingImage ? PROPERTY_UPLOAD_PLACEHOLDER : value.image;
+  if (!safeMediaPath(image)) return { error: 'Use an HTTPS image URL or a site-relative image path.' };
+  // CSV validation may provisionally use a placeholder for an omitted cover.
+  // The import route applies the draft/cover policy before inserting or updating.
+  if (image.trim() === PROPERTY_UPLOAD_PLACEHOLDER && value.listingStatus !== 'draft' && !(options.allowMissingImage && missingImage)) return { error: 'Choose a real cover image before publishing this draft.' };
   const images = value.images === undefined ? [] : value.images;
   if (!Array.isArray(images) || images.length > 12 || images.some((image) => !safeMediaPath(image))) return { error: 'Gallery images must be HTTPS URLs or site-relative image paths (up to 12).' };
   if (typeof value.featured !== 'boolean') return { error: 'Choose whether this listing is featured.' };
@@ -78,7 +82,7 @@ export function validateAdminProperty(value: unknown): { property?: PropertyDoc;
       bathrooms: value.bathrooms === undefined ? 0 : value.bathrooms as number,
       parkingSpaces: value.parkingSpaces === undefined ? 0 : value.parkingSpaces as number,
       areaSqm: value.areaSqm,
-      image: value.image.trim(),
+      image: image.trim(),
       images: images as string[],
       ...(virtualTourUrl !== undefined ? { virtualTourUrl } : {}),
       description: String(value.description).trim(),

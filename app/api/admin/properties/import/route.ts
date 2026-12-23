@@ -6,7 +6,7 @@ import { listingCreated, listingChanged } from '@/lib/crm-property-sync';
 import { actionForRow, csvUpdateFields, planCsvRows, type CsvRow, type ImportMode } from '@/lib/property-csv-duplicates';
 import { NextRequest, NextResponse } from 'next/server';
 import { AuditEvents, Properties } from '@/lib/models';
-import { validateAdminProperty } from '@/lib/admin-properties';
+import { validateCsvProperty, csvNewProperty, csvImageWarning, canPublishCsvUpdate } from '@/lib/property-csv-images';
 import { requirePropertyAdmin } from '@/lib/admin-property-media';
 
 export const dynamic = 'force-dynamic';
@@ -54,15 +54,11 @@ function validateRows(value: unknown[]): ValidatedRow[] {
     if (!isPlainObject(entry) || !isPlainObject(entry.property)) {
       return { lineNumber: line, property: null, supplied: [], errors: ['Property row is invalid.'] };
     }
-    const input = { ...entry.property };
-    delete input.listingId;
-    delete input._id;
-    const supplied = Object.keys(input).filter(key => input[key] !== undefined && input[key] !== null && input[key] !== '');
-    const validation = validateAdminProperty({ listingStatus: 'available', featured: false, ...input });
+    const validation = validateCsvProperty(entry.property);
     return {
       lineNumber: line,
       property: validation.property || null,
-      supplied,
+      supplied: validation.supplied,
       expectedMatchId: typeof entry.expectedMatchId === 'string' ? entry.expectedMatchId : undefined,
       errors: validation.error ? [validation.error] : [],
     };
@@ -121,9 +117,14 @@ export async function POST(request: NextRequest) {
       }
     }
     const properties = await Properties();
-    // Only identity fields are read; do not fetch media or private metadata for matching.
-    const existing = await properties.find({}, { projection: { title: 1, location: 1, state: 1, type: 1, status: 1, listingId: 1, listingStatus: 1, verificationStatus: 1 } }).toArray();
-    const plans = planCsvRows(rows, existing.map(item => ({ ...item, id: String(item._id) })));
+    // Read identity, availability and the current cover URL; do not fetch media or private metadata.
+    const existing = await properties.find({}, { projection: { title: 1, location: 1, state: 1, type: 1, status: 1, listingId: 1, listingStatus: 1, verificationStatus: 1, image: 1 } }).toArray();
+    const plans = planCsvRows(rows, existing.map(item => ({ ...item, id: String(item._id) }))).map(plan => {
+      if (!plan.row.property || (plan.duplicate !== 'none' && plan.duplicate !== 'existing')) return plan;
+      const previous = existing.find(item => String(item._id) === plan.matchId);
+      const imageWarning = csvImageWarning(plan.row.property, plan.row.supplied, previous);
+      return { ...plan, warning: [plan.warning, imageWarning].filter(Boolean).join(' ') || undefined };
+    });
     const preview = plans.map(plan => ({
       lineNumber: plan.row.lineNumber, valid: Boolean(plan.row.property), imported: false,
       errors: plan.row.errors, duplicate: plan.duplicate, matchId: plan.matchId, warning: plan.warning,
@@ -154,14 +155,19 @@ export async function POST(request: NextRequest) {
           const previous = existing.find(item => String(item._id) === plan.matchId)!;
           // Guard against a listing changing identity or being removed after we matched it.
           const fields = csvUpdateFields(property, row.supplied);
+          if (!canPublishCsvUpdate(previous, fields)) {
+            summary.failed++;
+            results.push({ ...base, imported: false, outcome: 'failed', errors: ['Add a real cover image before publishing this draft.'] });
+            continue;
+          }
           if (!canChangeAvailability(access.auth!.user.role, previous, fields.listingStatus)) throw new Error('Administrator approval is required to reactivate this listing.');
-          const filter = { _id: id, listingStatus: previous.listingStatus, verificationStatus: previous.verificationStatus, title: previous.title, location: previous.location, state: previous.state, type: previous.type, status: previous.status };
+          const filter = { _id: id, listingStatus: previous.listingStatus, verificationStatus: previous.verificationStatus, ...(previous.listingStatus === 'draft' && fields.listingStatus && fields.listingStatus !== 'draft' ? { image: previous.image } : {}), title: previous.title, location: previous.location, state: previous.state, type: previous.type, status: previous.status };
           const update = await properties.updateOne(filter, { $set: { ...fields, crmListingPending: true }, $inc: listingChanged });
           if (!update.matchedCount) throw new Error('Listing changed or no longer exists.');
           targetId = previous.listingId || String(id);
           summary.updated++;
         } else {
-          await properties.insertOne({ ...property, ...newListingVerification(access.auth!.user.role), ...listingCreated });
+          await properties.insertOne({ ...csvNewProperty(property, row.supplied), ...newListingVerification(access.auth!.user.role), ...listingCreated });
           targetId = property.listingId!;
           summary.added++;
         }

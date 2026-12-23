@@ -1,2 +1,2 @@
-// Only used while an administrator uploads photos to an unpublished draft.
+// Used for unpublished drafts awaiting a cover image.
 export const PROPERTY_UPLOAD_PLACEHOLDER = '/property-upload-placeholder.svg';
