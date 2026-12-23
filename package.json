@@ -10,7 +10,7 @@
     "lint": "next lint",
     "typecheck": "tsc --noEmit",
     "test:csv-import": "tsx --test tests/property-csv-duplicates.test.mjs",
-    "test:categories": "tsx --test tests/property-categories.test.mjs tests/property-category-navigation.test.mjs tests/property-csv-duplicates.test.mjs",
+    "test:categories": "tsx --test tests/property-categories.test.mjs tests/property-category-navigation.test.mjs tests/property-discovery.test.mjs tests/property-csv-duplicates.test.mjs",
     "test:bq": "tsx --test tests/admin-property-bq.test.mjs tests/property-csv-duplicates.test.mjs"
   },
   "dependencies": {

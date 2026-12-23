@@ -4,17 +4,13 @@ import Link from 'next/link';
 import { useEffect, useRef, useState } from 'react';
 import { ChevronDown, Menu, Phone, UserCircle, X } from 'lucide-react';
 import { Button } from '@/components/ui/button';
-import { PROPERTY_CATEGORIES, propertyCategoryHref, propertyCategoryLabel } from '@/lib/property-types';
+import PropertyCategoryMenu from '@/components/property-category-menu';
+import type { CategoryLocations } from '@/lib/property-discovery';
 
 const aboutSublinks = [
   { href: '/team', label: 'Our Team' },
   { href: '/#contact', label: 'Contact' },
 ];
-
-const propertySublinks = PROPERTY_CATEGORIES.map(category => ({
-  href: propertyCategoryHref(category),
-  label: propertyCategoryLabel(category),
-}));
 
 const links = [
   { href: '/oil-palm-investment', label: 'Oil Palm Investment' },
@@ -30,6 +26,22 @@ export default function SiteHeader() {
   const [propertiesPinned, setPropertiesPinned] = useState(false);
   const propertiesOpen = propertiesHover || propertiesPinned;
   const [mobilePropertiesOpen, setMobilePropertiesOpen] = useState(false);
+  const [locations, setLocations] = useState<CategoryLocations | null>(null);
+  const [locationsFailed, setLocationsFailed] = useState(false);
+  const locationsMenuOpen = propertiesOpen || (open && mobilePropertiesOpen);
+  useEffect(() => {
+    if (!locationsMenuOpen) return;
+    const controller = new AbortController();
+    setLocationsFailed(false);
+    fetch('/api/properties/locations', { signal: controller.signal, cache: 'no-store' })
+      .then(async response => {
+        if (!response.ok) throw new Error('Unable to load locations');
+        const result = await response.json();
+        if (!controller.signal.aborted) setLocations(result.locations);
+      })
+      .catch(() => { if (!controller.signal.aborted) setLocationsFailed(true); });
+    return () => controller.abort();
+  }, [locationsMenuOpen]);
   const propertiesRef = useRef<HTMLDivElement>(null);
   const propertiesToggleRef = useRef<HTMLButtonElement>(null);
   const closeMobile = () => { setOpen(false); setMobilePropertiesOpen(false); };
@@ -116,9 +128,7 @@ export default function SiteHeader() {
               </button>
             </div>
             <div id="desktop-property-categories" hidden={!propertiesOpen} className="absolute left-0 top-full w-44 pt-2">
-              <ul className="overflow-hidden rounded-xl border border-border bg-card py-1 shadow-lg">
-                {propertySublinks.map(sub => <li key={sub.href}><Link href={sub.href} onClick={() => { setPropertiesHover(false); setPropertiesPinned(false); }} className="block px-4 py-2.5 text-sm text-foreground transition hover:bg-muted hover:text-accent focus-visible:bg-muted">{sub.label}</Link></li>)}
-              </ul>
+              {propertiesOpen && <PropertyCategoryMenu id="desktop-locations" desktop locations={locations} failed={locationsFailed} onNavigate={() => { setPropertiesHover(false); setPropertiesPinned(false); }} />}
             </div>
           </div>
           {links.map((link) => <Link key={link.href} href={link.href} className="text-sm font-medium text-foreground transition hover:text-accent">{link.label}</Link>)}
@@ -168,9 +178,9 @@ export default function SiteHeader() {
           <Link href="/properties" onClick={closeMobile} className="flex-1 py-3 text-base font-medium">Properties</Link>
           <button type="button" onClick={() => setMobilePropertiesOpen(value => !value)} aria-expanded={mobilePropertiesOpen} aria-controls="mobile-property-categories" aria-label="Properties submenu" className="rounded p-3 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"><ChevronDown aria-hidden="true" className={`h-5 w-5 transition-transform ${mobilePropertiesOpen ? 'rotate-180' : ''}`} /></button>
         </div>
-        <ul id="mobile-property-categories" hidden={!mobilePropertiesOpen} className="border-l border-border pl-3">
-          {propertySublinks.map(sub => <li key={sub.href}><Link href={sub.href} onClick={closeMobile} className="block py-3 pl-3 text-base font-medium text-muted-foreground hover:text-accent">{sub.label}</Link></li>)}
-        </ul>
+        <div id="mobile-property-categories" hidden={!mobilePropertiesOpen}>
+          {mobilePropertiesOpen && <PropertyCategoryMenu id="mobile-locations" locations={locations} failed={locationsFailed} onNavigate={closeMobile} />}
+        </div>
         {links.map((link) => <Link key={link.href} href={link.href} onClick={closeMobile} className="block py-3 text-base font-medium">{link.label}</Link>)}
         <Link href="/#about" onClick={closeMobile} className="block py-3 text-base font-medium">About</Link>
         {aboutSublinks.map((sub) => <Link key={sub.href} href={sub.href} onClick={closeMobile} className="block py-2 pl-3 text-base font-medium text-muted-foreground">{sub.label}</Link>)}
