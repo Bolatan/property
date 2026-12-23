@@ -2,7 +2,7 @@ import { randomUUID } from 'crypto';
 import { PROPERTY_UPLOAD_PLACEHOLDER } from './property-upload-placeholder';
 import type { PropertyDoc } from './models';
 
-const propertyTypes = ['land', 'house', 'apartment', 'commercial'] as const;
+import { normalizePropertyType } from './property-types';
 const transactionTypes = ['for-sale', 'rent', 'lease'] as const;
 const listingStatuses = ['draft', 'pending', 'available', 'sold', 'rented', 'withdrawn', 'suspended'] as const;
 
@@ -30,7 +30,8 @@ export function validateAdminProperty(value: unknown): { property?: PropertyDoc;
   if (String(value.title).length > 160 || String(value.location).length > 160 || String(value.state).length > 80 || String(value.description).length > 4000) {
     return { error: 'One or more text fields exceed the allowed length.' };
   }
-  if (!propertyTypes.includes(value.type as (typeof propertyTypes)[number])) return { error: 'Choose a valid property type.' };
+  const type = normalizePropertyType(value.type);
+  if (!type) return { error: 'Choose a valid property category: House, Plot, Flat or Commercial.' };
   if (!transactionTypes.includes(value.status as (typeof transactionTypes)[number])) return { error: 'Choose a valid transaction type.' };
   if (!listingStatuses.includes(value.listingStatus as (typeof listingStatuses)[number])) return { error: 'Choose a valid listing status.' };
   if (typeof value.price !== 'number' || !Number.isFinite(value.price) || value.price <= 0 || value.price > 1_000_000_000_000) return { error: 'Enter a valid price.' };
@@ -62,7 +63,7 @@ export function validateAdminProperty(value: unknown): { property?: PropertyDoc;
       title: String(value.title).trim(),
       location: String(value.location).trim(),
       state: String(value.state).trim(),
-      type: value.type as PropertyDoc['type'],
+      type,
       status: value.status as PropertyDoc['status'],
       listingStatus: value.listingStatus as PropertyDoc['listingStatus'],
       price: value.price,

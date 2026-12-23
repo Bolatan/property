@@ -4,6 +4,7 @@ import { useRef, useState } from 'react';
 import { AlertTriangle, CheckCircle2, FileDown, LoaderCircle, X } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
+import { normalizePropertyType } from '@/lib/property-types';
 
 type CsvRecord = { lineNumber: number; property: Record<string, unknown> };
 type ImportMode = 'skip' | 'update';
@@ -127,7 +128,7 @@ function parseCsv(text: string): CsvRecord[] {
       title: raw.title || '',
       location: raw.location || '',
       state: raw.state || '',
-      type: (raw.type || '').toLowerCase(),
+      type: normalizePropertyType(raw.type) ?? (raw.type || '').toLowerCase(),
       status: (raw.status || '').toLowerCase(),
       price: number('price'),
       areaSqm: number('areaSqm'),
@@ -266,7 +267,7 @@ export default function AdminPropertyCsvImport({ onClose, onImported }: { onClos
     </div>
 
     <div className="mt-5 flex flex-col gap-4 rounded-xl border bg-muted/30 p-4 sm:flex-row sm:items-end sm:justify-between">
-      <div className="min-w-0 flex-1"><label htmlFor="property-csv-file" className="text-sm font-medium">Choose a property CSV</label><Input ref={inputRef} id="property-csv-file" className="mt-2" type="file" accept=".csv,text/csv" disabled={isWorking} onChange={(event) => void selectFile(event.currentTarget.files?.[0])} /><p className="mt-2 text-sm leading-relaxed text-muted-foreground">Required: title, location, state, type, status, price, areaSqm, image, description. Types: land/house/apartment/commercial; status: for-sale/rent/lease. Use plain numbers for price and area; image must be an HTTPS URL or site path. For new listings, optional numbers default to 0 except bqRooms, which is unspecified when blank. Use 0 for no BQ, or a whole number up to 1000. listingStatus defaults to available. Blank optional cells preserve existing values on update. featured accepts true/false or yes/no. Separate gallery image URLs with |.</p></div>
+      <div className="min-w-0 flex-1"><label htmlFor="property-csv-file" className="text-sm font-medium">Choose a property CSV</label><Input ref={inputRef} id="property-csv-file" className="mt-2" type="file" accept=".csv,text/csv" disabled={isWorking} onChange={(event) => void selectFile(event.currentTarget.files?.[0])} /><p className="mt-2 text-sm leading-relaxed text-muted-foreground">Required: title, location, state, type, status, price, areaSqm, image, description. Categories: house/plot/flat/commercial (legacy land/apartment accepted); status: for-sale/rent/lease. Use plain numbers for price and area; image must be an HTTPS URL or site path. For new listings, optional numbers default to 0 except bqRooms, which is unspecified when blank. Use 0 for no BQ, or a whole number up to 1000. listingStatus defaults to available. Blank optional cells preserve existing values on update. featured accepts true/false or yes/no. Separate gallery image URLs with |.</p></div>
       <a href="/property-import-template.csv" download className="inline-flex min-h-10 shrink-0 items-center justify-center gap-2 rounded-md border border-input bg-background px-4 py-2 text-sm font-medium text-foreground transition-colors hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2"><FileDown aria-hidden="true" size={16} /> Download CSV template</a>
     </div>
 

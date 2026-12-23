@@ -10,6 +10,25 @@ export interface PropertyMedia {
   uploadedAt: string;
 }
 
+// Matches CRM Unit Inventory assetType. Keep historical values readable.
+export const PROPERTY_CATEGORIES = ['house', 'plot', 'flat', 'commercial'] as const;
+export type PropertyCategory = typeof PROPERTY_CATEGORIES[number];
+export type StoredPropertyType = PropertyCategory | 'land' | 'apartment';
+export function normalizePropertyType(value: unknown): PropertyCategory | undefined {
+  if (typeof value !== 'string') return;
+  switch (value.trim().toLowerCase()) {
+    case 'house': return 'house';
+    case 'land': case 'plot': return 'plot';
+    case 'apartment': case 'flat': return 'flat';
+    case 'commercial': return 'commercial';
+    default: return;
+  }
+}
+export function propertyCategoryLabel(value: unknown): string {
+  const category = normalizePropertyType(value);
+  return category ? category[0].toUpperCase() + category.slice(1) : 'Unknown category';
+}
+
 export interface Property {
   _id: string;
   listingId?: string;
@@ -18,7 +37,7 @@ export interface Property {
   title: string;
   location: string;
   state: string;
-  type: 'land' | 'house' | 'apartment' | 'commercial';
+  type: StoredPropertyType;
   status: 'for-sale' | 'rent' | 'sold' | 'lease';
   listingStatus?: 'draft' | 'pending' | 'available' | 'sold' | 'rented' | 'withdrawn' | 'suspended';
   price: number;
