@@ -2,7 +2,7 @@ import { listingCreated, listingChanged, syncPropertyListing } from './crm-prope
 import { Router, type Request, type Response, type NextFunction } from 'express';
 import { createHash, createHmac, randomBytes, randomUUID, scryptSync, timingSafeEqual } from 'crypto';
 import { Inquiries, Properties, Users, type PropertyDoc, type UserDoc } from './models';
-import type { UserProfile, UserRole } from './property-types';
+import { normalizePropertyType, type UserProfile, type UserRole } from './property-types';
 import { emailConfigured, sendMail } from './mailer';
 
 const router = Router();
@@ -276,8 +276,9 @@ router.post('/api/listings', requireRoles('owner', 'agent', 'developer'), async 
     const session = res.locals.session as Session;
     const body = _req.body ?? {};
     const requiredStrings = ['title', 'location', 'state', 'description', 'image'];
-    if (requiredStrings.some((key) => typeof body[key] !== 'string' || !body[key].trim()) || !['land', 'house', 'apartment', 'commercial'].includes(body.type) || !['for-sale', 'rent', 'lease'].includes(body.status) || !Number.isFinite(body.price) || body.price <= 0 || !Number.isFinite(body.areaSqm) || body.areaSqm <= 0) { res.status(400).json({ error: 'Complete listing details with a valid type, transaction, price and area.' }); return; }
-    const listing: PropertyDoc = { listingId: randomUUID(), ownerId: session.id, title: body.title.trim().slice(0, 160), location: body.location.trim().slice(0, 160), state: body.state.trim().slice(0, 80), type: body.type, status: body.status, price: body.price, priceLabel: typeof body.priceLabel === 'string' ? body.priceLabel.slice(0, 40) : undefined, bedrooms: Number.isInteger(body.bedrooms) && body.bedrooms >= 0 ? body.bedrooms : 0, bathrooms: Number.isInteger(body.bathrooms) && body.bathrooms >= 0 ? body.bathrooms : 0, areaSqm: body.areaSqm, image: body.image.trim().slice(0, 1000), description: body.description.trim().slice(0, 4000), featured: false, verified: false, verificationStatus: 'pending' };
+    const propertyType = normalizePropertyType(body.type);
+    if (requiredStrings.some((key) => typeof body[key] !== 'string' || !body[key].trim()) || !propertyType || !['for-sale', 'rent', 'lease'].includes(body.status) || !Number.isFinite(body.price) || body.price <= 0 || !Number.isFinite(body.areaSqm) || body.areaSqm <= 0) { res.status(400).json({ error: 'Complete listing details with a valid type, transaction, price and area.' }); return; }
+    const listing: PropertyDoc = { listingId: randomUUID(), ownerId: session.id, title: body.title.trim().slice(0, 160), location: body.location.trim().slice(0, 160), state: body.state.trim().slice(0, 80), type: propertyType, status: body.status, price: body.price, priceLabel: typeof body.priceLabel === 'string' ? body.priceLabel.slice(0, 40) : undefined, bedrooms: Number.isInteger(body.bedrooms) && body.bedrooms >= 0 ? body.bedrooms : 0, bathrooms: Number.isInteger(body.bathrooms) && body.bathrooms >= 0 ? body.bathrooms : 0, areaSqm: body.areaSqm, image: body.image.trim().slice(0, 1000), description: body.description.trim().slice(0, 4000), featured: false, verified: false, verificationStatus: 'pending' };
     const inserted = await (await Properties()).insertOne({...listing,...listingCreated});
     await syncPropertyListing(inserted.insertedId);
     res.status(201).json({ ok: true, listingId: listing.listingId, verificationStatus: 'pending' });

@@ -2,6 +2,7 @@ import { createHmac } from 'node:crypto';
 import type { ObjectId, WithId } from 'mongodb';
 import { Properties, PropertyTombstones, type PropertyDoc } from './models';
 import { getMongoClient } from './mongo';
+import { normalizePropertyType } from './property-types';
 
 export const listingCreated = { crmListingRevision: 1, crmListingPending: true };
 export const listingChanged = { crmListingRevision: 1 };
@@ -14,7 +15,7 @@ const strings = (values: string[] = []) => values.slice(0,50).map(url).filter((v
 function snapshot(p: WithId<PropertyDoc>) {
   return {
     listingId: p.listingId || String(p._id), title: p.title, location: p.location, state: p.state,
-    type: p.type, status: p.status, listingStatus: p.listingStatus || (p.verificationStatus === 'pending' ? 'pending' : p.verificationStatus === 'rejected' ? 'suspended' : p.status === 'sold' ? 'sold' : 'available'),
+    type: normalizePropertyType(p.type) ?? p.type, status: p.status, listingStatus: p.listingStatus || (p.verificationStatus === 'pending' ? 'pending' : p.verificationStatus === 'rejected' ? 'suspended' : p.status === 'sold' ? 'sold' : 'available'),
     priceMinor: Math.round(p.price * 100), currency: 'NGN', priceLabel: p.priceLabel,
     bedrooms: p.bedrooms, bqRooms: p.bqRooms ?? undefined, bathrooms: p.bathrooms, parkingSpaces: p.parkingSpaces, areaSqm: p.areaSqm,
     description: p.description, featured: !!p.featured, verified: !!p.verified, verificationStatus: p.verificationStatus,

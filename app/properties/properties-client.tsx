@@ -6,7 +6,7 @@ import SiteHeader from '@/components/site-header';
 import SiteFooter from '@/components/site-footer';
 import PropertyCard from '@/components/property-card';
 import { useReveal } from '@/hooks/use-reveal';
-import type { Property } from '@/lib/property-types';
+import { PROPERTY_CATEGORIES, normalizePropertyType, propertyCategoryLabel, type Property } from '@/lib/property-types';
 import {
   Select,
   SelectContent,
@@ -39,7 +39,7 @@ export default function PropertiesClient({ properties }: { properties: Property[
       )
         return false;
       if (stateFilter !== 'all' && p.state !== stateFilter) return false;
-      if (typeFilter !== 'all' && p.type !== typeFilter) return false;
+      if (typeFilter !== 'all' && normalizePropertyType(p.type) !== typeFilter) return false;
       if (maxPrice !== 'all' && p.price > Number(maxPrice)) return false;
       return true;
     });
@@ -95,14 +95,11 @@ export default function PropertiesClient({ properties }: { properties: Property[
           </Select>
           <Select value={typeFilter} onValueChange={setTypeFilter}>
             <SelectTrigger className="w-[150px] rounded-full">
-              <SelectValue placeholder="Type" />
+              <SelectValue placeholder="Category" />
             </SelectTrigger>
             <SelectContent>
-              <SelectItem value="all">All types</SelectItem>
-              <SelectItem value="land">Land</SelectItem>
-              <SelectItem value="house">House</SelectItem>
-              <SelectItem value="apartment">Apartment</SelectItem>
-              <SelectItem value="commercial">Commercial</SelectItem>
+              <SelectItem value="all">All categories</SelectItem>
+              {PROPERTY_CATEGORIES.map(category => <SelectItem key={category} value={category}>{propertyCategoryLabel(category)}</SelectItem>)}
             </SelectContent>
           </Select>
           <Select value={maxPrice} onValueChange={setMaxPrice}>

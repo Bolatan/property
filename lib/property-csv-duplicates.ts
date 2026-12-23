@@ -1,4 +1,5 @@
 import type { PropertyDoc } from './models';
+import { normalizePropertyType } from './property-types';
 
 type Identity = Pick<PropertyDoc, 'title' | 'location' | 'state' | 'type' | 'status'>;
 export type ExistingIdentity = Identity & { id: string };
@@ -7,7 +8,7 @@ export type DuplicateKind = 'none' | 'existing' | 'ambiguous' | 'file';
 export type ImportMode = 'skip' | 'update';
 
 export function propertyIdentity(property: Identity): string {
-  return JSON.stringify([property.title, property.location, property.state, property.type, property.status]
+  return JSON.stringify([property.title, property.location, property.state, normalizePropertyType(property.type) ?? property.type, property.status]
     .map(value => String(value ?? '').normalize('NFKC').trim().replace(/\s+/g, ' ').toLowerCase()));
 }
 

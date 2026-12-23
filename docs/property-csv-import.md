@@ -11,3 +11,6 @@ Open Admin → Manage properties → Import CSV. The template includes optional 
 - Imports are serialized using a short-lived MongoDB lease. Manual edits outside the importer are not serialized by the lease; duplicate detection is not a database-wide uniqueness constraint.
 
 Run the duplicate planning and update-field tests with `npm run test:csv-import`.
+
+### Property categories
+The `type` column accepts `house`, `plot`, `flat` and `commercial` (case insensitive). Existing CSVs using `land` or `apartment` remain valid and map to `plot` and `flat`. The duplicate check treats old and new values as identical; the default skip mode and explicit update mode are unchanged.
