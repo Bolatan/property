@@ -175,7 +175,7 @@ export default function HomeSections({
                 </p>
                 {a.imageCredit && (
                   <p className="mt-3 text-[11px] leading-snug text-muted-foreground">
-                    Illustrative Lagos photo: <a href={a.imageCredit.source} className="underline" target="_blank" rel="noreferrer">{a.imageCredit.author}</a>
+                    Illustrative photo: <a href={a.imageCredit.source} className="underline" target="_blank" rel="noreferrer">{a.imageCredit.author}</a>
                     {' · '}<a href={a.imageCredit.licenseUrl} className="underline" target="_blank" rel="noreferrer">{a.imageCredit.license}</a>
                     {' · cropped for display'}
                   </p>
@@ -188,3 +188,4 @@ export default function HomeSections({
     </>
   );
 }
+

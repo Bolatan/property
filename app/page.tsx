@@ -61,9 +61,9 @@ const insights = [
     excerpt:
       'Palm oil is not just a kitchen ingredient — it is one of the most valuable agricultural commodities in the market today…',
     image:
-      '/insights/lagos-palm-oil-market.jpg',
-    imageAlt: 'Palm oil traders at Mile 12 Market, Lagos, Nigeria',
-    imageCredit: { author: 'Oludeleadewalephotography', source: 'https://commons.wikimedia.org/wiki/File:Palm_oil_section_2.jpg', license: 'CC BY-SA 4.0', licenseUrl: 'https://creativecommons.org/licenses/by-sa/4.0/' },
+      '/insights/southwest-oil-palm-plantation.jpg',
+    imageAlt: 'Oil palm plantation at Obafemi Awolowo University, Ile-Ife, Osun State, southwestern Nigeria',
+    imageCredit: { author: 'oneVillage Initiative', source: 'https://commons.wikimedia.org/wiki/File:OAU_Palm_farm.jpg', license: 'CC BY-SA 2.0', licenseUrl: 'https://creativecommons.org/licenses/by-sa/2.0/' },
   },
   {
     tag: 'Wealth Strategy',
@@ -153,3 +153,4 @@ export default async function Home() {
     </div>
   );
 }
+
