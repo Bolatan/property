@@ -60,8 +60,8 @@ const insights = [
     excerpt:
       'Palm oil is not just a kitchen ingredient — it is one of the most valuable agricultural commodities in the market today…',
     image:
-      '/insights/seyi2.webp',
-    imageAlt: 'Modern fitted kitchen with cabinetry and tiled floor',
+      '/insights/oil-palm-plantation.jpg',
+    imageAlt: 'Illustrative oil palm plantation in Cambodia with a red dirt road between palms',
   },
   {
     tag: 'Wealth Strategy',
@@ -69,9 +69,8 @@ const insights = [
     excerpt:
       'In a world where currencies depreciate, salaries are unstable and retirement benefits shrink, real assets endure…',
     image:
-      '/insights/seyi3.webp',
-    imageAlt: 'Furnished bedroom with a green headboard',
-    imageFit: 'contain' as const,
+      '/insights/seyi2.webp',
+    imageAlt: 'Modern fitted kitchen with cabinetry and tiled floor',
   },
 ];
 
