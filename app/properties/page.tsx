@@ -1,11 +1,13 @@
 import Link from 'next/link';
-import { ArrowLeft } from 'lucide-react';
+import { ArrowLeft, Search } from 'lucide-react';
 import SiteHeader from '@/components/site-header';
 import SiteFooter from '@/components/site-footer';
 import PropertyCard from '@/components/property-card';
 import { Button } from '@/components/ui/button';
 import { Properties, type PropertyDoc } from '@/lib/models';
-import { filterPropertiesByCategory, normalizePropertyType, propertyCategoryLabel, type Property } from '@/lib/property-types';
+import { PROPERTY_CATEGORIES, propertyCategoryLabel, type Property } from '@/lib/property-types';
+import { filterPublicProperties, isPublicListing, propertyLocationOptions, readPropertyFilters, type LocationOption } from '@/lib/property-discovery';
+import { Input } from '@/components/ui/input';
 
 export const dynamic = 'force-dynamic';
 
@@ -27,18 +29,23 @@ async function getProperties(): Promise<Property[]> {
   }
   const docs = await collection.find().sort({ featured: -1 }).toArray();
   return docs
-    .filter((doc) => doc.status !== 'sold' && (!doc.listingStatus || doc.listingStatus === 'available'))
+    .filter(isPublicListing)
     .map(({ _id, ...property }) => ({ ...property, _id: _id.toHexString() }));
 }
 
-export default async function PropertiesPage({ searchParams }: { searchParams?: { category?: string | string[] } }) {
-  const category = normalizePropertyType(searchParams?.category);
+export default async function PropertiesPage({ searchParams }: { searchParams?: Record<string, string | string[] | undefined> }) {
+  const filters = readPropertyFilters(searchParams);
+  const { category, location, query } = filters;
+  const hasFilters = Boolean(category || location || query);
   const categoryLabel = category ? propertyCategoryLabel(category) : undefined;
   const heading = category === 'house' ? 'Available Houses' : category === 'plot' ? 'Available Plots' : category === 'flat' ? 'Available Flats' : category === 'commercial' ? 'Available Commercial Properties' : 'Available Properties';
   let properties: Property[] = [];
+  let locations: LocationOption[] = [];
   let loadError = false;
   try {
-    properties = filterPropertiesByCategory(await getProperties(), category);
+    const inventory = await getProperties();
+    locations = propertyLocationOptions(inventory);
+    properties = filterPublicProperties(inventory, filters);
   } catch (error) {
     console.error('Unable to load properties page', error);
     loadError = true;
@@ -54,16 +61,42 @@ export default async function PropertiesPage({ searchParams }: { searchParams?: 
             <p className="text-sm font-semibold uppercase tracking-widest text-accent">Find your next investment</p>
             <h1 className="mt-2 font-display text-4xl font-semibold sm:text-5xl">{heading}</h1>
             <p className="mt-3 max-w-2xl text-muted-foreground">{categoryLabel ? `Explore available ${categoryLabel.toLowerCase()} listings across Nigeria.` : 'Explore houses, plots, flats and commercial properties across Nigeria.'}</p>
-            {category && <Button asChild variant="outline" className="mt-4 rounded-full"><Link href="/properties">View all properties</Link></Button>}
+
           </div>
           <p className="text-sm text-muted-foreground">{properties.length} {properties.length === 1 ? 'listing' : 'listings'}</p>
         </div>
+        <form key={JSON.stringify(filters)} action="/properties" method="get" className="mb-8 grid items-end gap-3 rounded-2xl border border-border bg-card p-4 sm:grid-cols-2 lg:grid-cols-[2fr_1fr_1.5fr_auto]">
+          <label className="flex min-w-0 flex-col gap-2 text-sm font-medium">
+            Search properties
+            <Input type="search" name="q" defaultValue={query} maxLength={160} placeholder="Title, keyword or location" />
+          </label>
+          <label className="flex min-w-0 flex-col gap-2 text-sm font-medium">
+            Property type
+            <select name="category" defaultValue={category ?? ''} className="h-10 w-full rounded-md border border-input bg-background px-3 text-sm">
+              <option value="">All types</option>
+              {PROPERTY_CATEGORIES.map(type => <option key={type} value={type}>{propertyCategoryLabel(type)}</option>)}
+            </select>
+          </label>
+          <label className="flex min-w-0 flex-col gap-2 text-sm font-medium">
+            Location
+            <select name="location" defaultValue={location} className="h-10 w-full rounded-md border border-input bg-background px-3 text-sm">
+              <option value="">All locations</option>
+              {location && !locations.some(option => option.value === location) && <option value={location}>Selected location (no longer listed)</option>}
+              <optgroup label="States">{locations.filter(option => option.kind === 'state').map(option => <option key={option.value} value={option.value}>{option.label} — all areas</option>)}</optgroup>
+              <optgroup label="Areas">{locations.filter(option => option.kind === 'area').map(option => <option key={option.value} value={option.value}>{option.label}</option>)}</optgroup>
+            </select>
+          </label>
+          <div className="flex flex-wrap items-center gap-2">
+            <Button type="submit"><Search className="mr-2 h-4 w-4" />Search</Button>
+            {hasFilters && <Button asChild variant="ghost"><Link href="/properties">Clear filters</Link></Button>}
+          </div>
+        </form>
         {loadError ? (
           <div role="alert" className="rounded-2xl border border-dashed border-border bg-card px-6 py-16 text-center"><h2 className="font-display text-2xl font-semibold">Properties are temporarily unavailable</h2><p className="mt-2 text-muted-foreground">Please try again shortly.</p></div>
         ) : properties.length ? (
           <div className="grid gap-8 sm:grid-cols-2 lg:grid-cols-3">{properties.map((property) => <PropertyCard key={property.listingId || property._id} property={property} />)}</div>
         ) : (
-          <div className="rounded-2xl border border-dashed border-border bg-card px-6 py-16 text-center"><h2 className="font-display text-2xl font-semibold">{categoryLabel ? `No ${categoryLabel.toLowerCase()} listings available yet` : 'No listings yet'}</h2><p className="mt-2 text-muted-foreground">Please check back soon or contact our team for available properties.</p><Button asChild className="mt-6 rounded-full"><Link href="/#contact">Talk to an advisor</Link></Button></div>
+          <div className="rounded-2xl border border-dashed border-border bg-card px-6 py-16 text-center"><h2 className="font-display text-2xl font-semibold">{hasFilters ? 'No properties match your filters' : 'No listings yet'}</h2><p className="mt-2 text-muted-foreground">{hasFilters ? 'Try another keyword, category or location.' : 'Please check back soon or contact our team for available properties.'}</p><Button asChild className="mt-6 rounded-full"><Link href="/#contact">Talk to an advisor</Link></Button></div>
         )}
       </main>
       <SiteFooter />
