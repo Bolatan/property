@@ -32,7 +32,7 @@ export default function SiteFooter() {
           <div>
             <h3 className="text-xs font-medium uppercase tracking-[0.14em] text-accent">Contact</h3>
             <ul className="mt-4 space-y-3 text-sm text-primary-foreground/70">
-              <li className="flex items-start gap-2"><MapPin className="mt-0.5 h-4 w-4 shrink-0 text-accent" />Lekki–Epe Expressway, Lagos, Nigeria</li>
+              <li className="flex items-start gap-2"><MapPin className="mt-0.5 h-4 w-4 shrink-0 text-accent" />Suite i-257/271, Road 5, Ikota Shopping Complex, VGC, Lekki Ajah, Lagos</li>
               <li className="flex items-center gap-2"><Phone className="h-4 w-4 shrink-0 text-accent" /><a className="transition hover:text-accent" href={COMPANY_CONTACT.telephoneHref}>{COMPANY_CONTACT.phone}</a></li>
               <li className="flex items-center gap-2"><Mail className="h-4 w-4 shrink-0 text-accent" /><a className="break-all transition hover:text-accent" href={COMPANY_CONTACT.emailHref}>{COMPANY_CONTACT.email}</a></li>
             </ul>
