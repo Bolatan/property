@@ -44,36 +44,6 @@ const steps = [
   },
 ];
 
-const insights = [
-  {
-    tag: 'Client Story',
-    title: 'Celebrating a client who acquired 10 units in one estate',
-    excerpt:
-      'At OiK Investment Limited, we are proud to celebrate one of our esteemed clients who has successfully acquired 10 units…',
-    image:
-      '/insights/seyi1.webp',
-    imageAlt: 'Row of contemporary terraced houses',
-  },
-  {
-    tag: 'Agro Investment',
-    title: 'Palm oil: one of the most valuable agricultural commodities',
-    excerpt:
-      'Palm oil is not just a kitchen ingredient — it is one of the most valuable agricultural commodities in the market today…',
-    image:
-      '/insights/oil-palm-plantation.jpg',
-    imageAlt: 'Illustrative oil palm plantation in Cambodia with a red dirt road between palms',
-  },
-  {
-    tag: 'Wealth Strategy',
-    title: 'The most intelligent wealth strategy for today’s investor',
-    excerpt:
-      'In a world where currencies depreciate, salaries are unstable and retirement benefits shrink, real assets endure…',
-    image:
-      '/insights/seyi2.webp',
-    imageAlt: 'Modern fitted kitchen with cabinetry and tiled floor',
-  },
-];
-
 export default async function Home() {
   const docs = await (await Properties())
     .find()
@@ -125,7 +95,7 @@ export default async function Home() {
         </div>
       </section>
 
-      <HomeSections steps={steps} insights={insights} properties={properties} />
+      <HomeSections steps={steps} properties={properties} />
 
       {/* About + Contact */}
       <section id="about" className="oik-dark-surface border-t border-white/10 bg-primary py-24 text-primary-foreground">

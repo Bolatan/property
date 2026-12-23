@@ -1,0 +1,86 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { MARKET_FEEDS, parseMarketFeed, selectMarketArticles, fetchMarketFeed, createMarketNewsLoader } from '../lib/market-news.ts';
+import { NEWS_REFRESH_MS, NEWS_MAX_STALE_MS } from '../lib/market-news-types.ts';
+
+const now = Date.parse('2026-12-23T12:00:00Z');
+const source = MARKET_FEEDS[0];
+const base = 'https://www.housingtvafrica.com/';
+const item = (title, slug, date = new Date(now - 60000).toUTCString(), description = '', url = base + slug) =>
+  '<item><title>' + title + '</title><link>' + url + '</link><pubDate>' + date + '</pubDate><description>' + description + '</description></item>';
+const rss = (...items) => '<?xml version="1.0"?><rss version="2.0"><channel>' + items.join('') + '</channel></rss>';
+
+test('filters RSS articles by topic, geography, freshness and publisher link', () => {
+  const xml = rss(
+    item('Lagos housing &amp; mortgage plan', 'lagos', undefined, '', base + 'lagos?utm_source=rss&amp;id=2#section'),
+    item('<![CDATA[<b>New housing scheme</b>]]>', 'scheme', undefined, 'The government of Oyo announced it'),
+    item('Nigeria football news', 'sports'),
+    item('Ghana housing scheme', 'foreign', undefined, 'Nigeria has other plans'),
+    item('Housing in London', 'london'),
+    item('Lagos housing plan', 'stale', '2026-08-01T00:00:00Z'),
+    item('Lagos housing plan', 'future', '2027-01-01T00:00:00Z'),
+    item('Lagos housing plan', 'bad-date', 'unknown'),
+    item('Lagos housing plan', 'bad-url', undefined, '', 'javascript:alert(1)'),
+    item('Lagos housing plan', 'foreign-url', undefined, '', 'https://evil.example/news'),
+    item('Lagos housing plan', 'http-url', undefined, '', 'http://www.housingtvafrica.com/news'),
+  );
+  const result = parseMarketFeed(xml, source, now);
+  assert.deepEqual(result.map(a => a.title), ['Lagos housing & mortgage plan', 'New housing scheme']);
+  assert.equal(result[0].url, base + 'lagos?id=2');
+  assert.equal(result[0].source, source.name);
+  assert.equal(result[0].publishedAt, '2026-12-23T11:59:00.000Z');
+  assert.equal('description' in result[1], false);
+});
+
+test('rejects malformed XML, non-RSS, DTDs and oversized feeds', () => {
+  for (const xml of ['<rss><channel>', '<html></html>', '<!DOCTYPE rss [<!ENTITY e SYSTEM "file:///etc/passwd">]><rss>&e;</rss>', 'x'.repeat(512001)]) {
+    assert.throws(() => parseMarketFeed(xml, source, now));
+  }
+});
+
+test('deduplicates URLs and normalized headlines, selects newest three', () => {
+  const make = (title, slug, mins) => ({ title, url: base + slug, source: source.name, publishedAt: new Date(now - mins * 60000).toISOString() });
+  const articles = [make('Lagos housing plan!', 'old-duplicate', 5), make('Lagos Housing Plan', 'one', 1),
+    make('Different headline', 'one', 6), make('Abuja housing', 'two', 2), make('Oyo mortgage', 'three', 3), make('Kano housing', 'four', 4)];
+  assert.deepEqual(selectMarketArticles(articles).map(a => a.url), [base + 'one', base + 'two', base + 'three']);
+});
+
+test('fetch validates status, byte limit, and uses fixed source and strict redirects', async () => {
+  const result = await fetchMarketFeed(source, now, async (url, init) => {
+    assert.equal(url, source.url);
+    assert.equal(init.redirect, 'error');
+    assert.equal(init.cache, 'no-store');
+    assert.ok(init.signal);
+    return new Response(rss(item('Lagos housing scheme', 'news')));
+  });
+  assert.equal(result.length, 1);
+  await assert.rejects(fetchMarketFeed(source, now, async () => new Response('Forbidden', { status: 403 })));
+  await assert.rejects(fetchMarketFeed(source, now, async () => new Response('x'.repeat(512001))));
+});
+
+test('loader isolates feed failures, coalesces requests, caches and expires old headlines', async () => {
+  let time = now;
+  let calls = 0;
+  let fail = false;
+  const loader = createMarketNewsLoader(MARKET_FEEDS.slice(0, 2), async feed => {
+    calls++;
+    if (fail || feed !== source) throw new Error('network unavailable');
+    return parseMarketFeed(rss(item('Lagos housing scheme', 'news')), source, now);
+  }, () => time);
+  const [first, second] = await Promise.all([loader(), loader()]);
+  assert.equal(first.status, 'fresh');
+  assert.deepEqual(first, second);
+  assert.equal(calls, 2);
+  time += NEWS_REFRESH_MS - 1;
+  assert.deepEqual(await loader(), first);
+  assert.equal(calls, 2);
+  time += 1;
+  fail = true;
+  const cached = await loader();
+  assert.equal(cached.status, 'cached');
+  assert.equal(cached.checkedAt, first.checkedAt);
+  assert.deepEqual(cached.articles, first.articles);
+  assert.equal(calls, 4);
+  time = now + NEWS_MAX_STALE_MS + 1;
+  assert.deepEqual(await loader(), { status: 'unavailable', articles: [], checkedAt: null });
+});

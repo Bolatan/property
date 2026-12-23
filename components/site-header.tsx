@@ -1,6 +1,7 @@
 'use client';
 
 import Link from 'next/link';
+import Image from 'next/image';
 import { useEffect, useRef, useState } from 'react';
 import { ChevronDown, Menu, Phone, UserCircle, X } from 'lucide-react';
 import { Button } from '@/components/ui/button';
@@ -88,19 +89,7 @@ export default function SiteHeader() {
     <header className={`fixed inset-x-0 top-0 z-50 text-foreground transition-[background-color,border-color,box-shadow] duration-500 motion-reduce:transition-none ${scrolled ? 'bg-background/95 border-b border-border backdrop-blur-xl' : 'bg-background/90 border-b border-transparent backdrop-blur-md'}`}>
       <div className="mx-auto flex h-16 max-w-7xl items-center justify-between px-4 sm:px-6 lg:px-8">
         <Link href="/" className="flex shrink-0 items-center px-1" aria-label="OiK Investment Limited home">
-          <svg viewBox="0 0 800 408" role="img" aria-label="OiK Investment Limited" className="h-12 w-auto sm:h-14" xmlns="http://www.w3.org/2000/svg">
-            <defs>
-              <filter id="oik-nav-remove-white" colorInterpolationFilters="sRGB" x="0" y="0" width="100%" height="100%">
-                <feColorMatrix type="matrix" values="1 0 0 0 0  0 1 0 0 0  0 0 1 0 0  -5 -5 -5 0 14.7" />
-              </filter>
-              <clipPath id="oik-nav-emblem-interior">
-                <ellipse cx="211" cy="204" rx="153" ry="148" />
-              </clipPath>
-            </defs>
-            <image href="/oik-logo.jpg" width="800" height="408" filter="url(#oik-nav-remove-white)" />
-            {/* Preserve the original white house and window inside the green emblem. */}
-            <image href="/oik-logo.jpg" width="800" height="408" clipPath="url(#oik-nav-emblem-interior)" />
-          </svg>
+          <Image src="/oik-logo.png" alt="OiK Investment Limited" width={720} height={367} className="h-12 w-auto sm:h-14" priority />
         </Link>
         <nav aria-label="Main navigation" className="ml-auto hidden items-center gap-4 xl:flex 2xl:gap-6">
           <div

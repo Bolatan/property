@@ -10,7 +10,7 @@ export default function SiteFooter() {
         <div className="grid gap-12 sm:grid-cols-2 lg:grid-cols-[1.35fr_1fr_0.8fr_1.2fr]">
           <div>
             <Link href="/" className="inline-flex max-w-full rounded-sm bg-white p-2" aria-label="OiK Investment Limited home">
-              <Image src="/oik-logo.jpg" alt="OiK Investment Limited" width={800} height={408} className="h-auto w-full max-w-[175px] object-contain" />
+              <Image src="/oik-logo.png" alt="OiK Investment Limited" width={720} height={367} className="h-auto w-full max-w-[175px] object-contain" />
             </Link>
             <p className="mt-4 max-w-sm text-sm leading-relaxed text-primary-foreground/70">A trusted partner on your journey to land ownership, home acquisition, wealth creation and real estate development — across Nigeria and beyond.</p>
           </div>
