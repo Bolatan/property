@@ -169,7 +169,7 @@ export default function SiteHeader() {
         </nav>
         <div className="hidden items-center gap-2 lg:flex">
           <Button asChild variant="ghost" className="rounded-full"><Link href="/account"><UserCircle className="mr-2 h-4 w-4" />Account</Link></Button>
-          <Button asChild className="rounded-full bg-primary px-5 hover:bg-primary/90"><a href="https://wa.me/2340000000000" target="_blank" rel="noreferrer"><Phone className="mr-2 h-4 w-4" />Talk to Us</a></Button>
+          <Button asChild className="rounded-full bg-primary px-5 hover:bg-primary/90"><a href="https://wa.me/2348067802562" target="_blank" rel="noreferrer"><Phone className="mr-2 h-4 w-4" />Talk to Us</a></Button>
         </div>
         <button className="p-2 xl:hidden" onClick={() => { if (open) closeMobile(); else setOpen(true); }} aria-label={open ? 'Close menu' : 'Open menu'} aria-expanded={open}>{open ? <X className="h-6 w-6" /> : <Menu className="h-6 w-6" />}</button>
       </div>
@@ -185,7 +185,7 @@ export default function SiteHeader() {
         <Link href="/#about" onClick={closeMobile} className="block py-3 text-base font-medium">About</Link>
         {aboutSublinks.map((sub) => <Link key={sub.href} href={sub.href} onClick={closeMobile} className="block py-2 pl-3 text-base font-medium text-muted-foreground">{sub.label}</Link>)}
         <Link href="/account" onClick={closeMobile} className="block py-3 text-base font-medium">Account / Dashboard</Link>
-        <Button asChild className="mt-3 w-full rounded-full bg-primary"><a href="https://wa.me/2340000000000" target="_blank" rel="noreferrer">Talk to Us</a></Button>
+        <Button asChild className="mt-3 w-full rounded-full bg-primary"><a href="https://wa.me/2348067802562" target="_blank" rel="noreferrer">Talk to Us</a></Button>
       </div>}
     </header>
   );
