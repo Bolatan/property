@@ -10,9 +10,9 @@ export async function GET(request: NextRequest) {
     const [properties, inquiries, inspections, users] = await Promise.all([Properties(), Inquiries(), Inspections(), Users()]);
     const role = auth.user.role;
     if (role === 'admin' || role === 'business') {
-      const [listingDocs, leadDocs, inspectionDocs, userCount] = await Promise.all([properties.find({}).toArray(), inquiries.find({}).toArray(), inspections.find({}).toArray(), users.countDocuments({})]);
+      const [listingDocs, leadDocs, inspectionDocs, userCount] = await Promise.all([properties.find({}).toArray(), inquiries.find({}).sort({ createdAt: -1 }).toArray(), inspections.find({}).sort({ createdAt: -1 }).toArray(), users.countDocuments({})]);
       const available = listingDocs.filter((item) => item.status !== 'sold' && (!item.listingStatus || item.listingStatus === 'available'));
-      return NextResponse.json({ role, metrics: { users: userCount, activeListings: available.length, totalLeads: leadDocs.length, inspectionRequests: inspectionDocs.length, pendingListings: listingDocs.filter((item) => item.listingStatus === 'pending' || item.verificationStatus === 'pending').length }, recentInquiries: leadDocs.slice(-5).reverse(), recentInspections: inspectionDocs.slice(-5).reverse() });
+      return NextResponse.json({ role, metrics: { users: userCount, activeListings: available.length, totalLeads: leadDocs.length, inspectionRequests: inspectionDocs.length, pendingListings: listingDocs.filter((item) => item.listingStatus === 'pending' || item.verificationStatus === 'pending').length }, inquiries: leadDocs.slice(0, 5), inspections: inspectionDocs.slice(0, 5) });
     }
     const allInquiries = await inquiries.find({}).toArray();
     const allInspections = await inspections.find({}).toArray();
@@ -27,3 +27,4 @@ export async function GET(request: NextRequest) {
     return NextResponse.json({ error: 'Unable to load your dashboard.' }, { status: 500 });
   }
 }
+

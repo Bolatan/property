@@ -1,3 +1,4 @@
+import { canManageBusiness } from '@/lib/business-permissions';
 import { NextRequest, NextResponse } from 'next/server';
 import { AuditEvents } from '@/lib/models';
 import { getAuthenticatedUser } from '@/lib/next-auth';
@@ -5,20 +6,20 @@ import { BlogPosts, ensureSeededBlogPosts, validateBlogPost } from '@/lib/blog';
 
 export const dynamic = 'force-dynamic';
 
-async function admin(request: NextRequest) {
+async function requireBusinessManager(request: NextRequest) {
   const auth = await getAuthenticatedUser(request);
   if (!auth) return { response: NextResponse.json({ error: 'Please sign in.' }, { status: 401 }) };
-  if (auth.user.role !== 'admin') return { response: NextResponse.json({ error: 'Administrator access required.' }, { status: 403 }) };
+  if (!canManageBusiness(auth.user.role)) return { response: NextResponse.json({ error: 'Business Manager or Administrator access required.' }, { status: 403 }) };
   return { auth };
 }
 
 export async function GET(request: NextRequest) {
-  const result = await admin(request);
+  const result = await requireBusinessManager(request);
   if (result.response) return result.response;
   try {
     await ensureSeededBlogPosts();
     const posts = await (await BlogPosts()).find({ status: { $ne: 'deleted' } }).sort({ updatedAt: -1 }).toArray();
-    return NextResponse.json({ posts: posts.map(({ _id, ...post }) => post) });
+    return NextResponse.json({ role: result.auth!.user.role, posts: posts.map(({ _id, ...post }) => post) });
   } catch (error) {
     console.error('Blog listing failed', error);
     return NextResponse.json({ error: 'Unable to load blog posts.' }, { status: 500 });
@@ -26,7 +27,7 @@ export async function GET(request: NextRequest) {
 }
 
 export async function POST(request: NextRequest) {
-  const result = await admin(request);
+  const result = await requireBusinessManager(request);
   if (result.response) return result.response;
   try {
     const validated = validateBlogPost(await request.json());
@@ -44,3 +45,4 @@ export async function POST(request: NextRequest) {
     return NextResponse.json({ error: 'Unable to create blog post.' }, { status: 500 });
   }
 }
+

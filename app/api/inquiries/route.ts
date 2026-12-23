@@ -1,3 +1,4 @@
+import { canManageBusiness, canManageEnquiry, isEnquiryAssignee } from '@/lib/business-permissions';
 import { ObjectId } from 'mongodb';
 import { NextRequest, NextResponse } from 'next/server';
 import { AuditEvents, Inquiries, Properties, Users } from '@/lib/models';
@@ -47,22 +48,38 @@ export async function PUT(request: NextRequest) {
     const currentUser = auth.user; if (!['agent', 'owner', 'admin', 'business'].includes(currentUser.role)) return jsonError('Your account role cannot view enquiry history.', 403);
     const inquiries = await (await Inquiries()).find({}).sort({ createdAt: -1 }).toArray();
     const rows = currentUser.role === 'admin' || currentUser.role === 'business' ? inquiries : inquiries.filter((inquiry) => inquiry.ownerId === currentUser.id);
-    return NextResponse.json({ inquiries: rows });
+    const assignees = canManageBusiness(currentUser.role)
+      ? await (await Users()).find({ role: { $in: ['agent', 'owner'] }, isActive: { $ne: false } }, { projection: { _id: 0, id: 1, name: 1, role: 1 } }).sort({ name: 1 }).toArray()
+      : [];
+    return NextResponse.json({ inquiries: rows, assignees, canAssign: canManageBusiness(currentUser.role) });
   } catch (error) { console.error('Enquiry history load failed', error); return jsonError('Unable to load enquiry history.', 500); }
 }
 export async function PATCH(request: NextRequest) {
   const auth = await getAuthenticatedUser(request); if (!auth) return jsonError('Please sign in to manage enquiries.', 401);
-  if (!['agent', 'owner', 'admin'].includes(auth.user.role)) return jsonError('Your account role cannot update enquiry statuses.', 403);
+  if (!['agent', 'owner', 'admin', 'business'].includes(auth.user.role)) return jsonError('Your account role cannot update enquiry statuses.', 403);
   try {
-    const { inquiryId, status } = await request.json();
-    if (typeof inquiryId !== 'string' || !['contacted', 'qualified', 'inspection', 'converted', 'closed'].includes(status)) return jsonError('Provide a valid enquiry ID and status.', 400);
+    const { inquiryId, status, ownerId } = await request.json();
+    const assigning = ownerId !== undefined;
+    if (typeof inquiryId !== 'string' || !inquiryId || (assigning ? typeof ownerId !== 'string' || !ownerId || status !== undefined : !['contacted', 'qualified', 'inspection', 'converted', 'closed'].includes(status))) return jsonError('Provide a valid enquiry ID and status or assignee.', 400);
+    if (assigning && !canManageBusiness(auth.user.role)) return jsonError('Only management can assign enquiries.', 403);
     const collection = await Inquiries();
     const filter = ObjectId.isValid(inquiryId) ? { _id: new ObjectId(inquiryId) } : { id: inquiryId };
     const inquiry = await collection.findOne(filter);
     if (!inquiry) return jsonError('Enquiry not found.', 404);
-    if (auth.user.role !== 'admin' && inquiry.ownerId !== auth.user.id) return jsonError('You are not authorized to update this enquiry.', 403);
-    await collection.updateOne(filter, { $set: { status, updatedAt: new Date().toISOString() } });
-    if (auth.user.role === 'admin') await (await AuditEvents()).insertOne({ actorId: auth.user.id, action: 'inquiry.status.changed', targetType: 'inquiry', targetId: inquiryId, details: { status }, createdAt: new Date().toISOString() });
+    if (!canManageEnquiry(auth.user.role, auth.user.id, inquiry.ownerId)) return jsonError('You are not authorized to update this enquiry.', 403);
+    if (assigning) {
+      const assignee = await (await Users()).findOne({ id: ownerId, isActive: { $ne: false } });
+      if (!assignee || !isEnquiryAssignee(assignee.role)) return jsonError('Choose an active agent or property owner.', 400);
+      await collection.updateOne({ _id: inquiry._id }, { $set: { ownerId, updatedAt: new Date().toISOString() } });
+      await (await AuditEvents()).insertOne({ actorId: auth.user.id, action: 'inquiry.assigned', targetType: 'inquiry', targetId: inquiryId, details: { ownerId, previousOwnerId: inquiry.ownerId }, createdAt: new Date().toISOString() });
+      await notifyResponsibleParty(assignee.email, inquiry.propertyTitle || 'Property enquiry', inquiry.name);
+      return NextResponse.json({ ok: true, ownerId });
+    }
+    // Include ownership in the mutation filter for non-management users.
+    const updated = await collection.updateOne({ _id: inquiry._id, ...(!canManageBusiness(auth.user.role) ? { ownerId: auth.user.id } : {}) }, { $set: { status, updatedAt: new Date().toISOString() } });
+    if (!updated.matchedCount) return jsonError('Enquiry assignment has changed. Reload the page.', 409);
+    if (canManageBusiness(auth.user.role)) await (await AuditEvents()).insertOne({ actorId: auth.user.id, action: 'inquiry.status.changed', targetType: 'inquiry', targetId: inquiryId, details: { status }, createdAt: new Date().toISOString() });
     return NextResponse.json({ ok: true, status });
   } catch (error) { console.error('Enquiry update failed', error); return jsonError('Unable to update enquiry.', 500); }
 }
+

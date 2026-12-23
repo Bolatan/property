@@ -1,3 +1,5 @@
+import { canAdminister } from '@/lib/business-permissions';
+import { canManageBusiness } from '@/lib/business-permissions';
 import { NextRequest, NextResponse } from 'next/server';
 import { AuditEvents } from '@/lib/models';
 import { getAuthenticatedUser } from '@/lib/next-auth';
@@ -5,15 +7,15 @@ import { BlogPosts, ensureSeededBlogPosts, validateBlogPost } from '@/lib/blog';
 
 export const dynamic = 'force-dynamic';
 
-async function admin(request: NextRequest) {
+async function requireBusinessManager(request: NextRequest) {
   const auth = await getAuthenticatedUser(request);
   if (!auth) return { response: NextResponse.json({ error: 'Please sign in.' }, { status: 401 }) };
-  if (auth.user.role !== 'admin') return { response: NextResponse.json({ error: 'Administrator access required.' }, { status: 403 }) };
+  if (!canManageBusiness(auth.user.role)) return { response: NextResponse.json({ error: 'Business Manager or Administrator access required.' }, { status: 403 }) };
   return { auth };
 }
 
 export async function PATCH(request: NextRequest, { params }: { params: { slug: string } }) {
-  const result = await admin(request);
+  const result = await requireBusinessManager(request);
   if (result.response) return result.response;
   try {
     const validation = validateBlogPost(await request.json());
@@ -35,8 +37,9 @@ export async function PATCH(request: NextRequest, { params }: { params: { slug: 
 }
 
 export async function DELETE(request: NextRequest, { params }: { params: { slug: string } }) {
-  const result = await admin(request);
+  const result = await requireBusinessManager(request);
   if (result.response) return result.response;
+  if (!canAdminister(result.auth!.user.role)) return NextResponse.json({ error: "Administrator access required." }, { status: 403 });
   try {
     await ensureSeededBlogPosts();
     const deleted = await (await BlogPosts()).updateOne({ slug: params.slug, status: { $ne: 'deleted' } }, { $set: { status: 'deleted', updatedAt: new Date().toISOString() } });
@@ -48,3 +51,4 @@ export async function DELETE(request: NextRequest, { params }: { params: { slug:
     return NextResponse.json({ error: 'Unable to delete blog post.' }, { status: 500 });
   }
 }
+

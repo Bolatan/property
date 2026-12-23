@@ -6,5 +6,7 @@ jobs:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with: { node-version: 20 }
-      - run: npm install
-      - run: npx tsc --noEmit
+      - run: npm ci
+      - run: npm run typecheck
+      - run: node --import tsx --test tests/*.test.mjs tests/crm-webhook.test.ts
+      - run: npm run build

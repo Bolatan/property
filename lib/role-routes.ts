@@ -1,7 +1,7 @@
 import { listingCreated, listingChanged, syncPropertyListing } from './crm-property-sync';
 import { Router, type Request, type Response, type NextFunction } from 'express';
 import { createHash, createHmac, randomBytes, randomUUID, scryptSync, timingSafeEqual } from 'crypto';
-import { Inquiries, Properties, Users, type PropertyDoc, type UserDoc } from './models';
+import { Inquiries, Inspections, Properties, Users, type PropertyDoc, type UserDoc } from './models';
 import { canonicalLga } from './nigeria-lgas';
 import { normalizePropertyType, type UserProfile, type UserRole } from './property-types';
 import { emailConfigured, sendMail } from './mailer';
@@ -263,8 +263,8 @@ router.get('/api/dashboard', requireRoles('buyer', 'tenant', 'seeker', 'owner', 
     const session = res.locals.session as Session;
     const [listings, inquiries, users] = await Promise.all([Properties(), Inquiries(), Users()]);
     if (session.role === 'admin' || session.role === 'business') {
-      const [listingCount, leadCount, userCount, pendingVerification] = await Promise.all([listings.countDocuments(), inquiries.countDocuments(), users.countDocuments(), listings.countDocuments({ verificationStatus: 'pending' })]);
-      res.json({ role: session.role, metrics: { listings: listingCount, leads: leadCount, users: userCount, pendingVerification } }); return;
+      const [listingCount, leadCount, userCount, pendingVerification, recentInquiries, recentInspections] = await Promise.all([listings.countDocuments(), inquiries.countDocuments(), users.countDocuments(), listings.countDocuments({ verificationStatus: 'pending' }), inquiries.find({}).sort({ createdAt: -1 }).limit(5).toArray(), (await Inspections()).find({}).sort({ createdAt: -1 }).limit(5).toArray()]);
+      res.json({ role: session.role, metrics: { listings: listingCount, leads: leadCount, users: userCount, pendingVerification }, inquiries: recentInquiries, inspections: recentInspections }); return;
     }
     if (['buyer', 'tenant', 'seeker'].includes(session.role)) { res.json({ role: session.role, metrics: { savedProperties: 0, inquiries: 0 }, message: 'Your saved listings and inquiries will appear here.' }); return; }
     const [listingCount, leadCount] = await Promise.all([listings.countDocuments({ ownerId: session.id }), inquiries.countDocuments({ ownerId: session.id })]);
@@ -302,3 +302,4 @@ router.patch('/api/admin/listings/:listingId/verification', requireRoles('admin'
 });
 
 export default router;
+

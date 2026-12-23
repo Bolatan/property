@@ -68,7 +68,7 @@ const ROLE_LABELS: Record<UserRole, string> = {
   agent: 'Agent',
   developer: 'Developer',
   admin: 'Administrator',
-  business: 'Business',
+  business: 'Business Manager',
 };
 
 async function fetchDirectory(url: string): Promise<UserDirectory> {
@@ -378,3 +378,4 @@ export default function AdminUsers() {
     </section>
   </main><SiteFooter /></div>;
 }
+

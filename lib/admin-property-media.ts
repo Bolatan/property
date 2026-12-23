@@ -1,3 +1,4 @@
+import { canManageBusiness } from '@/lib/business-permissions';
 import { createHash } from 'node:crypto';
 import { GridFSBucket, ObjectId, type Filter } from 'mongodb';
 import { NextRequest, NextResponse } from 'next/server';
@@ -33,7 +34,7 @@ export class RequestBodyTooLargeError extends Error {
 export async function requirePropertyAdmin(request: NextRequest) {
   const auth = await getAuthenticatedUser(request);
   if (!auth) return { response: NextResponse.json({ error: 'Please sign in.' }, { status: 401 }) };
-  if (auth.user.role !== 'admin') return { response: NextResponse.json({ error: 'Administrator access required.' }, { status: 403 }) };
+  if (!canManageBusiness(auth.user.role)) return { response: NextResponse.json({ error: 'Business Manager or Administrator access required.' }, { status: 403 }) };
   return { auth };
 }
 
@@ -164,3 +165,4 @@ export async function writePropertyMediaAudit(actorId: string, action: string, t
     throw error;
   }
 }
+
