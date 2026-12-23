@@ -51,9 +51,8 @@ const insights = [
     excerpt:
       'At OiK Investment Limited, we are proud to celebrate one of our esteemed clients who has successfully acquired 10 units…',
     image:
-      '/insights/lagos-estate.jpg',
-    imageAlt: 'Illustrative photo of 1004 Housing Estate in Victoria Island, Lagos',
-    imageCredit: { author: "Ei'eke", source: 'https://commons.wikimedia.org/wiki/File:1004_ESTATE.jpg', license: 'CC BY-SA 4.0', licenseUrl: 'https://creativecommons.org/licenses/by-sa/4.0/' },
+      '/insights/seyi1.webp',
+    imageAlt: 'Row of contemporary terraced houses',
   },
   {
     tag: 'Agro Investment',
@@ -61,9 +60,8 @@ const insights = [
     excerpt:
       'Palm oil is not just a kitchen ingredient — it is one of the most valuable agricultural commodities in the market today…',
     image:
-      '/insights/southwest-oil-palm-plantation.jpg',
-    imageAlt: 'Oil palm plantation at Obafemi Awolowo University, Ile-Ife, Osun State, southwestern Nigeria',
-    imageCredit: { author: 'oneVillage Initiative', source: 'https://commons.wikimedia.org/wiki/File:OAU_Palm_farm.jpg', license: 'CC BY-SA 2.0', licenseUrl: 'https://creativecommons.org/licenses/by-sa/2.0/' },
+      '/insights/seyi2.webp',
+    imageAlt: 'Modern fitted kitchen with cabinetry and tiled floor',
   },
   {
     tag: 'Wealth Strategy',
@@ -71,9 +69,9 @@ const insights = [
     excerpt:
       'In a world where currencies depreciate, salaries are unstable and retirement benefits shrink, real assets endure…',
     image:
-      '/insights/lagos-investment.jpg',
-    imageAlt: 'Lagos residential and commercial buildings overlooking the ocean',
-    imageCredit: { author: 'onaopemipo Rufus', source: 'https://www.pexels.com/photo/aerial-view-of-lagos-cityscape-with-ocean-horizon-32656347/', license: 'Pexels', licenseUrl: 'https://www.pexels.com/license/' },
+      '/insights/seyi3.webp',
+    imageAlt: 'Furnished bedroom with a green headboard',
+    imageFit: 'contain' as const,
   },
 ];
 
