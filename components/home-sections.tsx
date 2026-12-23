@@ -18,7 +18,7 @@ interface Insight {
   excerpt: string;
   image: string;
   imageAlt: string;
-  imageCredit?: { author: string; source: string; license: string; licenseUrl: string };
+  imageFit?: 'contain';
 }
 
 const stepIcons = {
@@ -154,12 +154,12 @@ export default function HomeSections({
               key={a.title}
               className={`animate-fade-up reveal-delay-${i + 1} group overflow-hidden rounded-sm border border-border bg-card transition-colors hover:border-accent`}
             >
-              <div className="aspect-[16/10] overflow-hidden">
+              <div className="aspect-[16/10] overflow-hidden bg-muted">
                 {/* eslint-disable-next-line @next/next/no-img-element */}
                 <img
                   src={imgSrc(a.image)}
                   alt={a.imageAlt}
-                  className="h-full w-full object-cover motion-image"
+                  className={`h-full w-full ${a.imageFit === 'contain' ? 'object-contain' : 'object-cover motion-image'}`}
                   loading="lazy"
                 />
               </div>
@@ -173,13 +173,6 @@ export default function HomeSections({
                 <p className="mt-3 line-clamp-2 text-sm leading-relaxed text-muted-foreground">
                   {a.excerpt}
                 </p>
-                {a.imageCredit && (
-                  <p className="mt-3 text-[11px] leading-snug text-muted-foreground">
-                    Illustrative photo: <a href={a.imageCredit.source} className="underline" target="_blank" rel="noreferrer">{a.imageCredit.author}</a>
-                    {' · '}<a href={a.imageCredit.licenseUrl} className="underline" target="_blank" rel="noreferrer">{a.imageCredit.license}</a>
-                    {' · cropped for display'}
-                  </p>
-                )}
               </div>
             </article>
           ))}
