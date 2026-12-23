@@ -5,20 +5,12 @@ import { ArrowRight, FileSignature, Quote, Search, Sparkles } from 'lucide-react
 import Link from 'next/link';
 import { formatNaira, type Property } from '@/lib/property-types';
 import { imgSrc } from '@/lib/img-src';
+import NewsInsights from '@/components/news-insights';
 
 interface Step {
   icon: 'search' | 'sparkles' | 'file-signature';
   title: string;
   text: string;
-}
-
-interface Insight {
-  tag: string;
-  title: string;
-  excerpt: string;
-  image: string;
-  imageAlt: string;
-  imageFit?: 'contain';
 }
 
 const stepIcons = {
@@ -29,11 +21,9 @@ const stepIcons = {
 
 export default function HomeSections({
   steps,
-  insights,
   properties,
 }: {
   steps: Step[];
-  insights: Insight[];
   properties: Property[];
 }) {
   useReveal();
@@ -138,46 +128,7 @@ export default function HomeSections({
         </div>
       </section>
 
-      {/* Insights */}
-      <section id="insights" className="mx-auto max-w-7xl px-4 py-24 sm:px-6 lg:px-8">
-        <div className="animate-fade-up mb-12 text-center">
-          <p className="text-sm font-semibold uppercase tracking-widest text-accent">
-            Latest from the market
-          </p>
-          <h2 className="mt-3 font-display text-4xl font-medium sm:text-5xl">
-            News &amp; Insights
-          </h2>
-        </div>
-        <div className="grid gap-8 md:grid-cols-3">
-          {insights.map((a, i) => (
-            <article
-              key={a.title}
-              className={`animate-fade-up reveal-delay-${i + 1} group overflow-hidden rounded-sm border border-border bg-card transition-colors hover:border-accent`}
-            >
-              <div className="aspect-[16/10] overflow-hidden bg-muted">
-                {/* eslint-disable-next-line @next/next/no-img-element */}
-                <img
-                  src={imgSrc(a.image)}
-                  alt={a.imageAlt}
-                  className={`h-full w-full ${a.imageFit === 'contain' ? 'object-contain' : 'object-cover motion-image'}`}
-                  loading="lazy"
-                />
-              </div>
-              <div className="p-6">
-                <p className="text-xs font-semibold uppercase tracking-widest text-accent">
-                  {a.tag}
-                </p>
-                <h3 className="mt-3 font-display text-xl font-medium leading-snug">
-                  {a.title}
-                </h3>
-                <p className="mt-3 line-clamp-2 text-sm leading-relaxed text-muted-foreground">
-                  {a.excerpt}
-                </p>
-              </div>
-            </article>
-          ))}
-        </div>
-      </section>
+      <NewsInsights />
     </>
   );
 }

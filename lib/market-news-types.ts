@@ -1,0 +1,15 @@
+export const NEWS_REFRESH_MS = 5 * 60 * 1000;
+export const NEWS_MAX_STALE_MS = 6 * 60 * 60 * 1000;
+
+export interface MarketArticle {
+  title: string;
+  url: string;
+  source: string;
+  publishedAt: string;
+}
+
+export interface MarketNews {
+  articles: MarketArticle[];
+  checkedAt: string | null;
+  status: 'fresh' | 'cached' | 'unavailable';
+}

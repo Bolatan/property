@@ -1,0 +1,106 @@
+'use client';
+
+import { useEffect, useState } from 'react';
+import { ArrowUpRight } from 'lucide-react';
+import Link from 'next/link';
+import { NEWS_MAX_STALE_MS, NEWS_REFRESH_MS, type MarketNews } from '@/lib/market-news-types';
+
+// Locally hosted generic property visuals, not photographs from the stories.
+const images = ['/insights/seyi1.webp', '/hero/lagos-residential.jpg', '/insights/seyi2.webp'];
+const formatDate = (value: string) => new Intl.DateTimeFormat('en-NG', {
+  day: 'numeric', month: 'short', year: 'numeric', timeZone: 'Africa/Lagos',
+}).format(new Date(value));
+
+export default function NewsInsights() {
+  const [news, setNews] = useState<MarketNews | null>(null);
+
+  useEffect(() => {
+    let controller: AbortController | null = null;
+    let lastAttempt = 0;
+    let disposed = false;
+    async function refresh() {
+      if (controller || document.visibilityState === 'hidden') return;
+      lastAttempt = Date.now();
+      const current = new AbortController();
+      controller = current;
+      const timeout = window.setTimeout(() => current.abort(), 12_000);
+      try {
+        const response = await fetch('/api/news', { signal: current.signal });
+        if (!response.ok) throw new Error('News temporarily unavailable');
+        const result = await response.json() as MarketNews;
+        if (!disposed) setNews(result);
+      } catch {
+        if (!disposed) setNews(previous => previous?.checkedAt && previous.articles.length &&
+          Date.now() - Date.parse(previous.checkedAt) <= NEWS_MAX_STALE_MS
+          ? { ...previous, status: 'cached' }
+          : { articles: [], checkedAt: null, status: 'unavailable' });
+      } finally {
+        window.clearTimeout(timeout);
+        controller = null;
+      }
+    }
+    const onVisible = () => {
+      if (document.visibilityState === 'visible' && Date.now() - lastAttempt >= NEWS_REFRESH_MS) void refresh();
+    };
+    void refresh();
+    const interval = window.setInterval(() => void refresh(), NEWS_REFRESH_MS);
+    document.addEventListener('visibilitychange', onVisible);
+    return () => {
+      disposed = true;
+      controller?.abort();
+      window.clearInterval(interval);
+      document.removeEventListener('visibilitychange', onVisible);
+    };
+  }, []);
+
+  return (
+    <section id="insights" className="mx-auto max-w-7xl px-4 py-24 sm:px-6 lg:px-8" aria-labelledby="market-news-title">
+      <div className="animate-fade-up mb-12 text-center">
+        <p className="text-sm font-semibold uppercase tracking-widest text-accent">Latest from the market</p>
+        <h2 id="market-news-title" className="mt-3 font-display text-4xl font-medium sm:text-5xl">News &amp; Insights</h2>
+        <p className="mt-4 text-sm text-muted-foreground">Nigerian real estate, housing and mortgage headlines. Images are illustrative.</p>
+      </div>
+      {!news ? (
+        <>
+          <p role="status" className="sr-only">Loading news headlines</p>
+          <div className="grid gap-8 md:grid-cols-3" aria-hidden="true">
+            {images.map(image => <div key={image} className="overflow-hidden rounded-sm border border-border bg-card motion-safe:animate-pulse">
+              <div className="aspect-[16/10] bg-muted" />
+              <div className="space-y-3 p-6"><div className="h-3 w-1/3 bg-muted" /><div className="h-5 w-full bg-muted" /><div className="h-5 w-3/4 bg-muted" /></div>
+            </div>)}
+          </div>
+        </>
+      ) : news.articles.length ? (
+        <>
+          <div className="grid gap-8 md:grid-cols-3">
+            {news.articles.slice(0, 3).map((article, i) => (
+              <article key={article.url} className={`animate-fade-up reveal-delay-${i + 1} group overflow-hidden rounded-sm border border-border bg-card transition-colors hover:border-accent`}>
+                <a href={article.url} target="_blank" rel="noopener noreferrer" className="flex h-full flex-col focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset">
+                  <div className="aspect-[16/10] overflow-hidden bg-muted">
+                    {/* eslint-disable-next-line @next/next/no-img-element */}
+                    <img src={images[i]} alt="" className="h-full w-full object-cover motion-image" loading="lazy" />
+                  </div>
+                  <div className="flex flex-1 flex-col p-6">
+                    <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-muted-foreground">
+                      <span className="font-semibold uppercase tracking-wider text-accent">{article.source}</span>
+                      <time dateTime={article.publishedAt}>{formatDate(article.publishedAt)}</time>
+                    </div>
+                    <h3 className="mt-3 font-display text-xl font-medium leading-snug">{article.title}</h3>
+                    <span className="mt-auto flex items-center gap-2 pt-5 text-sm font-medium text-primary">Read article <ArrowUpRight className="h-4 w-4" aria-hidden="true" /><span className="sr-only"> (opens in a new tab)</span></span>
+                  </div>
+                </a>
+              </article>
+            ))}
+          </div>
+          {news.status === 'cached' && <p role="status" className="mt-4 text-center text-sm text-muted-foreground">Showing the last available headlines while feeds reconnect.</p>}
+          {news.articles.length < 3 && <p className="mt-4 text-center text-sm text-muted-foreground">Only {news.articles.length} recent matching {news.articles.length === 1 ? 'story is' : 'stories are'} currently available.</p>}
+        </>
+      ) : (
+        <div role="status" className="rounded-sm border border-border bg-card p-8 text-center">
+          <p className="text-muted-foreground">Live headlines are temporarily unavailable. Please check back shortly.</p>
+          <Link href="/blog" className="mt-4 inline-flex items-center gap-2 font-medium text-primary underline underline-offset-4">Browse OiK insights</Link>
+        </div>
+      )}
+    </section>
+  );
+}
