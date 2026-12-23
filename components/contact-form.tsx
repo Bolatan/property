@@ -5,6 +5,7 @@ import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Textarea } from '@/components/ui/textarea';
 import { Label } from '@/components/ui/label';
+import CompanyContactLinks from '@/components/company-contact-links';
 import { CheckCircle2, Loader2, Send } from 'lucide-react';
 
 export default function ContactForm() {
@@ -51,6 +52,7 @@ export default function ContactForm() {
           Thank you for reaching out. One of our advisors will get back to you
           within one business day.
         </p>
+        <CompanyContactLinks className="justify-center" />
       </div>
     );
   }
@@ -60,6 +62,7 @@ export default function ContactForm() {
       onSubmit={handleSubmit}
       className="relative space-y-4 rounded-2xl border border-border bg-card p-6 shadow-sm sm:p-8"
     >
+      <div className="border-b border-border pb-4"><p className="mb-2 text-sm font-medium text-foreground">Contact OiK directly</p><CompanyContactLinks /></div>
       <div className="grid gap-4 sm:grid-cols-2">
         <div className="space-y-2">
           <Label htmlFor="name" className="text-black">Full name</Label>
@@ -67,12 +70,12 @@ export default function ContactForm() {
         </div>
         <div className="space-y-2">
           <Label htmlFor="email" className="text-black">Email</Label>
-          <Input id="email" name="email" type="email" className="text-black" required placeholder="you@example.com" />
+          <Input id="email" name="email" type="email" className="text-black" required placeholder="Your email address" />
         </div>
       </div>
       <div className="space-y-2">
         <Label htmlFor="phone" className="text-black">Phone / WhatsApp</Label>
-        <Input id="phone" name="phone" className="text-black" required placeholder="+234 800 000 0000" />
+        <Input id="phone" name="phone" className="text-black" required placeholder="Your phone or WhatsApp number" />
       </div>
       <div className="space-y-2">
         <Label htmlFor="message" className="text-black">Message</Label>
