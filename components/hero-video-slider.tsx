@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
 import {
   ArrowDown,
@@ -54,15 +54,56 @@ const SLIDE_DURATION_MS = 9000;
 export default function HeroVideoSlider() {
   const [activeIndex, setActiveIndex] = useState(0);
   const [isPaused, setIsPaused] = useState(false);
+  const [isHovered, setIsHovered] = useState(false);
+  const [hasFocus, setHasFocus] = useState(false);
+  const [motionAllowed, setMotionAllowed] = useState(false);
+  const mediaRef = useRef<HTMLDivElement>(null);
+  const videoRef = useRef<HTMLVideoElement>(null);
   const activeSlide = slides[activeIndex];
+  const rotationPaused = isPaused || isHovered || hasFocus || !motionAllowed;
 
   useEffect(() => {
-    if (isPaused) return;
+    const preference = window.matchMedia('(prefers-reduced-motion: reduce)');
+    const syncPreference = () => setMotionAllowed(!preference.matches);
+    syncPreference();
+    preference.addEventListener('change', syncPreference);
+    return () => preference.removeEventListener('change', syncPreference);
+  }, []);
+
+  useEffect(() => {
+    if (!motionAllowed) return;
+    let frame = 0;
+    const media = mediaRef.current;
+    const update = () => {
+      frame = 0;
+      if (media) media.style.transform = `translateY(${Math.min(Math.max(window.scrollY, 0) * 0.10, 72)}px)`;
+    };
+    const onScroll = () => {
+      if (!frame) frame = window.requestAnimationFrame(update);
+    };
+    update();
+    window.addEventListener('scroll', onScroll, { passive: true });
+    return () => {
+      window.removeEventListener('scroll', onScroll);
+      window.cancelAnimationFrame(frame);
+      if (media) media.style.transform = '';
+    };
+  }, [motionAllowed]);
+
+  useEffect(() => {
+    const video = videoRef.current;
+    if (!video) return;
+    if (isPaused) video.pause();
+    else if (motionAllowed) void video.play().catch(() => {});
+  }, [activeIndex, isPaused, motionAllowed]);
+
+  useEffect(() => {
+    if (rotationPaused) return;
     const timer = window.setInterval(() => {
       setActiveIndex((index) => (index + 1) % slides.length);
     }, SLIDE_DURATION_MS);
     return () => window.clearInterval(timer);
-  }, [isPaused]);
+  }, [rotationPaused]);
 
   const showSlide = (index: number) => {
     setActiveIndex((index + slides.length) % slides.length);
@@ -72,53 +113,67 @@ export default function HeroVideoSlider() {
     <section
       aria-label="Featured properties"
       aria-roledescription="carousel"
-      className="relative flex min-h-[92vh] items-center overflow-hidden bg-slate-950 text-white"
-      onMouseEnter={() => setIsPaused(true)}
-      onMouseLeave={() => setIsPaused(false)}
+      className="oik-dark-surface relative flex min-h-[92svh] items-center overflow-hidden bg-slate-950 text-white"
+      onPointerEnter={(event) => { if (event.pointerType === 'mouse') setIsHovered(true); }}
+      onPointerLeave={() => setIsHovered(false)}
+      onFocusCapture={() => setHasFocus(true)}
+      onBlurCapture={(event) => {
+        if (!event.currentTarget.contains(event.relatedTarget)) setHasFocus(false);
+      }}
     >
       <div
         className="absolute inset-0 bg-cover bg-center transition-opacity duration-700"
         style={{ backgroundImage: `url('${imgSrc(activeSlide.poster)}')` }}
         aria-hidden="true"
       />
-      <video
-        key={activeSlide.video}
-        className="absolute inset-0 h-full w-full object-cover"
-        autoPlay
-        muted
-        loop
-        playsInline
-        preload="metadata"
-        poster={imgSrc(activeSlide.poster)}
-        aria-hidden="true"
-      >
-        <source src={activeSlide.video} type="video/mp4" />
-      </video>
+      <div ref={mediaRef} className="hero-parallax absolute inset-0 overflow-hidden" aria-hidden="true">
+        <div
+          key={activeSlide.poster}
+          className="hero-media-entry absolute inset-0 bg-cover bg-center"
+          style={{ backgroundImage: `url('${imgSrc(activeSlide.poster)}')` }}
+        />
+        {motionAllowed && (
+          <video
+            ref={videoRef}
+            key={activeSlide.video}
+            className="hero-media-entry absolute inset-0 h-full w-full object-cover"
+            autoPlay={!isPaused}
+            muted
+            loop
+            playsInline
+            preload="metadata"
+            poster={imgSrc(activeSlide.poster)}
+            aria-hidden="true"
+          >
+            <source src={activeSlide.video} type="video/mp4" />
+          </video>
+        )}
+      </div>
       <div className="absolute inset-0 bg-gradient-to-r from-black/80 via-black/55 to-black/25" />
       <div className="absolute inset-0 bg-black/10" />
 
       <div className="relative mx-auto w-full max-w-7xl px-4 py-32 sm:px-6 lg:px-8">
         <div
           key={activeIndex}
-          className="max-w-2xl animate-fade-in"
-          aria-live="polite"
+          className="max-w-2xl"
+          aria-live={rotationPaused ? 'polite' : 'off'}
           aria-atomic="true"
         >
-          <p className="mb-4 inline-flex items-center gap-2 rounded-full border border-white/25 bg-white/10 px-4 py-1.5 text-sm backdrop-blur">
+          <p className="hero-reveal mb-4 inline-flex items-center gap-2 border-l border-accent pl-4 text-sm tracking-wide text-white/90">
             <MapPin className="h-4 w-4 text-accent" /> {activeSlide.location}
           </p>
-          <h1 className="font-display text-5xl font-semibold leading-[1.1] sm:text-6xl lg:text-7xl">
+          <h1 className="hero-reveal-title font-display text-4xl font-medium leading-[1.12] sm:text-6xl lg:text-7xl">
             {activeSlide.title}{' '}
             <span className="text-accent">{activeSlide.highlight}</span>
           </h1>
-          <p className="mt-6 max-w-xl text-lg leading-relaxed text-white/80">
+          <p className="hero-reveal hero-reveal-description mt-6 max-w-xl text-lg leading-relaxed text-white/80">
             {activeSlide.description}
           </p>
-          <div className="mt-10 flex flex-wrap gap-4">
+          <div className="hero-reveal hero-reveal-actions mt-10 flex flex-wrap gap-4">
             <Button
               asChild
               size="lg"
-              className="rounded-full bg-accent px-8 py-6 text-base font-semibold hover:bg-accent/90"
+              className="rounded-sm bg-accent px-8 py-6 text-base font-medium text-accent-foreground hover:bg-accent/90"
             >
               <Link href="/properties">
                 Browse Properties <ArrowRight className="ml-2 h-5 w-5" />
@@ -128,7 +183,7 @@ export default function HeroVideoSlider() {
               asChild
               size="lg"
               variant="outline"
-              className="rounded-full border-white/40 bg-white/10 px-8 py-6 text-base font-semibold text-white backdrop-blur hover:bg-white/20 hover:text-white"
+              className="rounded-sm border-white/40 bg-white/10 px-8 py-6 text-base font-medium text-white backdrop-blur hover:bg-white/20 hover:text-white"
             >
               <a href="#contact">Book a Consultation</a>
             </Button>
@@ -177,7 +232,8 @@ export default function HeroVideoSlider() {
             variant="ghost"
             size="icon"
             onClick={() => setIsPaused((paused) => !paused)}
-            aria-label={isPaused ? 'Resume slide rotation' : 'Pause slide rotation'}
+            disabled={!motionAllowed}
+            aria-label={!motionAllowed ? 'Automatic rotation disabled by reduced motion preference' : isPaused ? 'Resume slide rotation' : 'Pause slide rotation'}
             className="rounded-full bg-black/25 text-white hover:bg-black/50 hover:text-white"
           >
             {isPaused ? <Play className="h-4 w-4" /> : <Pause className="h-4 w-4" />}
