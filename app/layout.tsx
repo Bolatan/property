@@ -10,6 +10,8 @@ const poppins = Poppins({
   subsets: ['latin'],
   weight: ['400', '500', '600', '700'],
   variable: '--font-sans',
+  display: 'swap',
+  fallback: ['Arial', 'sans-serif'],
 });
 
 export const metadata: Metadata = {
@@ -33,7 +35,7 @@ export default function RootLayout({
 }) {
   return (
     <html lang="en" className={`bg-background ${poppins.variable}`}>
-      <body className="font-sans">
+      <body className={`font-sans ${poppins.className}`}>
         {children}
         <BackToTopButton />
         {chatApiBridgeEnabled() ? <TechtrendsWebchat /> : <BotpressWebchat />}

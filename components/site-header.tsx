@@ -85,7 +85,7 @@ export default function SiteHeader() {
   }, [aboutOpen]);
 
   return (
-    <header className={`fixed inset-x-0 top-0 z-50 text-foreground transition-all duration-300 ${scrolled ? 'bg-background/95 shadow-sm backdrop-blur border-b border-border' : 'bg-background/60 backdrop-blur'}`}>
+    <header className={`fixed inset-x-0 top-0 z-50 text-foreground transition-[background-color,border-color,box-shadow] duration-500 motion-reduce:transition-none ${scrolled ? 'bg-background/95 border-b border-border backdrop-blur-xl' : 'bg-background/90 border-b border-transparent backdrop-blur-md'}`}>
       <div className="mx-auto flex h-16 max-w-7xl items-center justify-between px-4 sm:px-6 lg:px-8">
         <Link href="/" className="flex shrink-0 items-center px-1" aria-label="OiK Investment Limited home">
           <svg viewBox="0 0 800 408" role="img" aria-label="OiK Investment Limited" className="h-12 w-auto sm:h-14" xmlns="http://www.w3.org/2000/svg">
@@ -102,7 +102,7 @@ export default function SiteHeader() {
             <image href="/oik-logo.jpg" width="800" height="408" clipPath="url(#oik-nav-emblem-interior)" />
           </svg>
         </Link>
-        <nav aria-label="Main navigation" className="hidden items-center gap-5 xl:flex">
+        <nav aria-label="Main navigation" className="ml-auto hidden items-center gap-4 xl:flex 2xl:gap-6">
           <div
             ref={propertiesRef}
             className="relative"
@@ -115,7 +115,7 @@ export default function SiteHeader() {
             }}
           >
             <div className="flex items-center gap-1">
-              <Link href="/properties" onClick={() => { setPropertiesHover(false); setPropertiesPinned(false); }} className="text-sm font-medium text-foreground transition hover:text-accent">Properties</Link>
+              <Link href="/properties" onClick={() => { setPropertiesHover(false); setPropertiesPinned(false); }} className="motion-nav-link text-sm font-medium text-foreground transition hover:text-accent">Properties</Link>
               <button
                 ref={propertiesToggleRef}
                 type="button"
@@ -128,11 +128,11 @@ export default function SiteHeader() {
                 <ChevronDown aria-hidden="true" className={`h-3.5 w-3.5 transition-transform ${propertiesOpen ? 'rotate-180' : ''}`} />
               </button>
             </div>
-            <div id="desktop-property-categories" hidden={!propertiesOpen} className="absolute left-0 top-full w-44 pt-2">
+            <div id="desktop-property-categories" hidden={!propertiesOpen} className="absolute left-0 top-full w-44 pt-2 motion-menu">
               {propertiesOpen && <PropertyCategoryMenu id="desktop-locations" desktop locations={locations} failed={locationsFailed} onNavigate={() => { setPropertiesHover(false); setPropertiesPinned(false); }} />}
             </div>
           </div>
-          {links.map((link) => <Link key={link.href} href={link.href} className="text-sm font-medium text-foreground transition hover:text-accent">{link.label}</Link>)}
+          {links.map((link) => <Link key={link.href} href={link.href} className="motion-nav-link text-sm font-medium text-foreground transition hover:text-accent">{link.label}</Link>)}
           <div
             ref={aboutRef}
             className="relative"
@@ -142,7 +142,7 @@ export default function SiteHeader() {
             <div className="flex items-center gap-1">
               <Link
                 href="/#about"
-                className="text-sm font-medium text-foreground transition hover:text-accent"
+                className="motion-nav-link text-sm font-medium text-foreground transition hover:text-accent"
               >
                 About
               </Link>
@@ -158,8 +158,8 @@ export default function SiteHeader() {
               </button>
             </div>
             {aboutOpen && (
-              <div role="menu" className="absolute left-0 top-full w-44 pt-2">
-                <div className="overflow-hidden rounded-xl border border-border bg-card py-1 shadow-lg">
+              <div role="menu" className="absolute left-0 top-full w-44 pt-2 motion-menu">
+                <div className="overflow-hidden rounded-sm border border-border bg-card py-1 shadow-lg">
                   {aboutSublinks.map((sub) => (
                     <Link key={sub.href} href={sub.href} role="menuitem" onClick={() => { setAboutHover(false); setAboutPinned(false); }} className="block px-4 py-2.5 text-sm text-foreground transition hover:bg-muted hover:text-accent">{sub.label}</Link>
                   ))}
@@ -168,13 +168,13 @@ export default function SiteHeader() {
             )}
           </div>
         </nav>
-        <div className="hidden items-center gap-2 lg:flex">
-          <Button asChild variant="ghost" className="rounded-full"><Link href="/account"><UserCircle className="mr-2 h-4 w-4" />Account</Link></Button>
-          <Button asChild className="rounded-full bg-primary px-5 hover:bg-primary/90"><a href={COMPANY_CONTACT.whatsappHref} target="_blank" rel="noreferrer"><Phone className="mr-2 h-4 w-4" />Talk to Us</a></Button>
+        <div className="ml-3 hidden items-center gap-2 lg:flex">
+          <Button asChild variant="ghost" className="rounded-sm"><Link href="/account"><UserCircle className="mr-2 h-4 w-4" />Account</Link></Button>
+          <Button asChild className="rounded-sm border border-primary bg-primary px-4 hover:bg-primary/90"><a href={COMPANY_CONTACT.whatsappHref} target="_blank" rel="noreferrer"><Phone className="mr-2 h-4 w-4" />Talk to Us</a></Button>
         </div>
         <button className="p-2 xl:hidden" onClick={() => { if (open) closeMobile(); else setOpen(true); }} aria-label={open ? 'Close menu' : 'Open menu'} aria-expanded={open}>{open ? <X className="h-6 w-6" /> : <Menu className="h-6 w-6" />}</button>
       </div>
-      {open && <div className="max-h-[calc(100vh-4rem)] overflow-y-auto border-t bg-background px-4 pb-6 pt-3 text-foreground xl:hidden">
+      {open && <div className="motion-menu max-h-[calc(100vh-4rem)] overflow-y-auto border-t bg-background px-4 pb-6 pt-3 text-foreground xl:hidden">
         <div className="flex items-center justify-between">
           <Link href="/properties" onClick={closeMobile} className="flex-1 py-3 text-base font-medium">Properties</Link>
           <button type="button" onClick={() => setMobilePropertiesOpen(value => !value)} aria-expanded={mobilePropertiesOpen} aria-controls="mobile-property-categories" aria-label="Properties submenu" className="rounded p-3 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"><ChevronDown aria-hidden="true" className={`h-5 w-5 transition-transform ${mobilePropertiesOpen ? 'rotate-180' : ''}`} /></button>
@@ -186,7 +186,7 @@ export default function SiteHeader() {
         <Link href="/#about" onClick={closeMobile} className="block py-3 text-base font-medium">About</Link>
         {aboutSublinks.map((sub) => <Link key={sub.href} href={sub.href} onClick={closeMobile} className="block py-2 pl-3 text-base font-medium text-muted-foreground">{sub.label}</Link>)}
         <Link href="/account" onClick={closeMobile} className="block py-3 text-base font-medium">Account / Dashboard</Link>
-        <Button asChild className="mt-3 w-full rounded-full bg-primary"><a href={COMPANY_CONTACT.whatsappHref} target="_blank" rel="noreferrer">Talk to Us</a></Button>
+        <Button asChild className="mt-3 w-full rounded-sm bg-primary"><a href={COMPANY_CONTACT.whatsappHref} target="_blank" rel="noreferrer">Talk to Us</a></Button>
       </div>}
     </header>
   );
