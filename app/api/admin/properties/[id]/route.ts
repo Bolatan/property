@@ -1,3 +1,4 @@
+import { canManageBusiness, canAdminister, canChangeAvailability } from '@/lib/business-permissions';
 import { listingChanged, syncPropertyListing, deleteSyncedProperty } from '@/lib/crm-property-sync';
 import { ObjectId } from 'mongodb';
 import { NextRequest, NextResponse } from 'next/server';
@@ -8,10 +9,10 @@ import { deletePropertyMediaAssets } from '@/lib/admin-property-media';
 
 export const dynamic = 'force-dynamic';
 
-async function requireAdmin(request: NextRequest) {
+async function requireBusinessManager(request: NextRequest) {
   const auth = await getAuthenticatedUser(request);
   if (!auth) return { response: NextResponse.json({ error: 'Please sign in.' }, { status: 401 }) };
-  if (auth.user.role !== 'admin') return { response: NextResponse.json({ error: 'Administrator access required.' }, { status: 403 }) };
+  if (!canManageBusiness(auth.user.role)) return { response: NextResponse.json({ error: 'Business Manager or Administrator access required.' }, { status: 403 }) };
   return { auth };
 }
 
@@ -32,7 +33,7 @@ async function writeAudit(actorId: string, action: string, targetId: string, det
 }
 
 export async function PATCH(request: NextRequest, { params }: { params: { id: string } }) {
-  const result = await requireAdmin(request);
+  const result = await requireBusinessManager(request);
   if (result.response) return result.response;
   try {
     const validation = validateAdminProperty(await request.json());
@@ -40,13 +41,15 @@ export async function PATCH(request: NextRequest, { params }: { params: { id: st
     const { properties, property, filter } = await resolveProperty(params.id);
     if (!property || !filter) return NextResponse.json({ error: 'Property not found.' }, { status: 404 });
     validation.property.listingId = property.listingId || params.id;
-    const { virtualTourUrl, ...fields } = validation.property;
-    const update = await properties.updateOne({_id:property._id}, {
-      $set: { ...fields, ...(virtualTourUrl ? { virtualTourUrl } : {}), crmListingPending: true },
+    if (!canChangeAvailability(result.auth!.user.role, property, validation.property.listingStatus)) return NextResponse.json({ error: 'Administrator approval is required to reactivate this listing.' }, { status: 403 });
+    const { virtualTourUrl, verified, verificationStatus, ...fields } = validation.property;
+    const verification = canAdminister(result.auth!.user.role) ? { verified, verificationStatus } : {};
+    const update = await properties.updateOne({_id:property._id, ...(!canAdminister(result.auth!.user.role) ? { listingStatus: property.listingStatus, verificationStatus: property.verificationStatus } : {})}, {
+      $set: { ...fields, ...verification, ...(virtualTourUrl ? { virtualTourUrl } : {}), crmListingPending: true },
       ...(virtualTourUrl === '' ? { $unset: { virtualTourUrl: '' } } : {}),
       $inc: listingChanged,
     });
-    if (!update.matchedCount) return NextResponse.json({ error: 'Property not found.' }, { status: 404 });
+    if (!update.matchedCount) return NextResponse.json({ error: 'Property changed or was removed. Reload before editing.' }, { status: 409 });
     await syncPropertyListing(property._id);
     await writeAudit(result.auth!.user.id, 'property.updated', property.listingId || params.id, { title: validation.property.title });
     return NextResponse.json({ ok: true });
@@ -57,8 +60,9 @@ export async function PATCH(request: NextRequest, { params }: { params: { id: st
 }
 
 export async function DELETE(request: NextRequest, { params }: { params: { id: string } }) {
-  const result = await requireAdmin(request);
+  const result = await requireBusinessManager(request);
   if (result.response) return result.response;
+  if (!canAdminister(result.auth!.user.role)) return NextResponse.json({ error: 'Administrator access required.' }, { status: 403 });
   try {
     const { properties, property, filter } = await resolveProperty(params.id);
     if (!property || !filter) return NextResponse.json({ error: 'Property not found.' }, { status: 404 });
@@ -77,3 +81,4 @@ export async function DELETE(request: NextRequest, { params }: { params: { id: s
     return NextResponse.json({ error: 'Unable to delete this property.' }, { status: 500 });
   }
 }
+

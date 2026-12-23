@@ -1,3 +1,4 @@
+import { canManageInspection } from '@/lib/business-permissions';
 import { randomUUID } from 'crypto';
 import { NextRequest, NextResponse } from 'next/server';
 import { Inspections, Properties, Users } from '@/lib/models';
@@ -67,9 +68,10 @@ export async function GET(request: NextRequest) {
       : ['owner', 'agent', 'developer'].includes(role)
         ? inspections.filter((inspection) => inspection.ownerId === auth.user.id)
         : inspections.filter((inspection) => inspection.requesterId === auth.user.id || inspection.requesterEmail === auth.user.email);
-    return NextResponse.json({ inspections: rows });
+    return NextResponse.json({ inspections: rows.map(row => ({ ...row, canManage: canManageInspection(role, auth.user.id, row.ownerId) })) });
   } catch (error) {
     console.error('Inspection history load failed', error);
     return NextResponse.json({ error: 'Unable to load inspection records.' }, { status: 500 });
   }
 }
+

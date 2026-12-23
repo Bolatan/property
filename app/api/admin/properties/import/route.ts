@@ -1,3 +1,4 @@
+import { newListingVerification, canChangeAvailability } from '@/lib/business-permissions';
 import { ObjectId } from 'mongodb';
 import { randomUUID } from 'node:crypto';
 import { getMongoDb } from '@/lib/mongo';
@@ -121,7 +122,7 @@ export async function POST(request: NextRequest) {
     }
     const properties = await Properties();
     // Only identity fields are read; do not fetch media or private metadata for matching.
-    const existing = await properties.find({}, { projection: { title: 1, location: 1, state: 1, type: 1, status: 1, listingId: 1 } }).toArray();
+    const existing = await properties.find({}, { projection: { title: 1, location: 1, state: 1, type: 1, status: 1, listingId: 1, listingStatus: 1, verificationStatus: 1 } }).toArray();
     const plans = planCsvRows(rows, existing.map(item => ({ ...item, id: String(item._id) })));
     const preview = plans.map(plan => ({
       lineNumber: plan.row.lineNumber, valid: Boolean(plan.row.property), imported: false,
@@ -152,13 +153,15 @@ export async function POST(request: NextRequest) {
           const id = new ObjectId(plan.matchId!);
           const previous = existing.find(item => String(item._id) === plan.matchId)!;
           // Guard against a listing changing identity or being removed after we matched it.
-          const filter = { _id: id, title: previous.title, location: previous.location, state: previous.state, type: previous.type, status: previous.status };
-          const update = await properties.updateOne(filter, { $set: { ...csvUpdateFields(property, row.supplied), crmListingPending: true }, $inc: listingChanged });
+          const fields = csvUpdateFields(property, row.supplied);
+          if (!canChangeAvailability(access.auth!.user.role, previous, fields.listingStatus)) throw new Error('Administrator approval is required to reactivate this listing.');
+          const filter = { _id: id, listingStatus: previous.listingStatus, verificationStatus: previous.verificationStatus, title: previous.title, location: previous.location, state: previous.state, type: previous.type, status: previous.status };
+          const update = await properties.updateOne(filter, { $set: { ...fields, crmListingPending: true }, $inc: listingChanged });
           if (!update.matchedCount) throw new Error('Listing changed or no longer exists.');
           targetId = previous.listingId || String(id);
           summary.updated++;
         } else {
-          await properties.insertOne({ ...property, ...listingCreated });
+          await properties.insertOne({ ...property, ...newListingVerification(access.auth!.user.role), ...listingCreated });
           targetId = property.listingId!;
           summary.added++;
         }
@@ -187,3 +190,4 @@ export async function POST(request: NextRequest) {
     }
   }
 }
+

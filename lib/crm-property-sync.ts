@@ -83,13 +83,14 @@ export async function deleteSyncedProperty(id: ObjectId): Promise<WithId<Propert
   if (deleted) await syncTombstone(id);
   return deleted;
 }
-export async function retryPendingCrmListings() {
+export async function retryPendingCrmListings(includeRemovals = true) {
   const properties = await Properties();
   const tombstones = await PropertyTombstones();
   const [listings, removals] = await Promise.all([
     properties.find({crmListingPending:{$ne:false}}).sort({crmListingAttemptedAt:1,_id:1}).limit(20).toArray(),
-    tombstones.find({crmListingPending:true}).sort({crmListingAttemptedAt:1,_id:1}).limit(10).toArray(),
+    includeRemovals ? tombstones.find({crmListingPending:true}).sort({crmListingAttemptedAt:1,_id:1}).limit(10).toArray() : Promise.resolve([]),
   ]);
   const results = await Promise.all([...listings.map(p=>syncPropertyListing(p._id)),...removals.map(p=>syncTombstone(p._id))]);
-  return {attempted:results.length,synced:results.filter(Boolean).length,pending:await properties.countDocuments({crmListingPending:{$ne:false}})+await tombstones.countDocuments({crmListingPending:true})};
+  return {attempted:results.length,synced:results.filter(Boolean).length,pending:await properties.countDocuments({crmListingPending:{$ne:false}})+(includeRemovals ? await tombstones.countDocuments({crmListingPending:true}) : 0)};
 }
+
