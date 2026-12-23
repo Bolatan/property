@@ -51,7 +51,9 @@ const insights = [
     excerpt:
       'At OiK Investment Limited, we are proud to celebrate one of our esteemed clients who has successfully acquired 10 units…',
     image:
-      'https://images.pexels.com/photos/16408959/pexels-photo-16408959.jpeg?auto=compress&cs=tinysrgb&h=650&w=940',
+      '/insights/lagos-estate.jpg',
+    imageAlt: 'Illustrative photo of 1004 Housing Estate in Victoria Island, Lagos',
+    imageCredit: { author: "Ei'eke", source: 'https://commons.wikimedia.org/wiki/File:1004_ESTATE.jpg', license: 'CC BY-SA 4.0', licenseUrl: 'https://creativecommons.org/licenses/by-sa/4.0/' },
   },
   {
     tag: 'Agro Investment',
@@ -59,7 +61,9 @@ const insights = [
     excerpt:
       'Palm oil is not just a kitchen ingredient — it is one of the most valuable agricultural commodities in the market today…',
     image:
-      'https://images.pexels.com/photos/15422584/pexels-photo-15422584.jpeg?auto=compress&cs=tinysrgb&h=650&w=940',
+      '/insights/lagos-palm-oil-market.jpg',
+    imageAlt: 'Palm oil traders at Mile 12 Market, Lagos, Nigeria',
+    imageCredit: { author: 'Oludeleadewalephotography', source: 'https://commons.wikimedia.org/wiki/File:Palm_oil_section_2.jpg', license: 'CC BY-SA 4.0', licenseUrl: 'https://creativecommons.org/licenses/by-sa/4.0/' },
   },
   {
     tag: 'Wealth Strategy',
@@ -67,7 +71,9 @@ const insights = [
     excerpt:
       'In a world where currencies depreciate, salaries are unstable and retirement benefits shrink, real assets endure…',
     image:
-      'https://images.pexels.com/photos/35101084/pexels-photo-35101084.jpeg?auto=compress&cs=tinysrgb&h=650&w=940',
+      '/insights/lagos-investment.jpg',
+    imageAlt: 'Lagos residential and commercial buildings overlooking the ocean',
+    imageCredit: { author: 'onaopemipo Rufus', source: 'https://www.pexels.com/photo/aerial-view-of-lagos-cityscape-with-ocean-horizon-32656347/', license: 'Pexels', licenseUrl: 'https://www.pexels.com/license/' },
   },
 ];
 
