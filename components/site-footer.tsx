@@ -5,7 +5,7 @@ import { COMPANY_CONTACT } from '@/lib/company-contact';
 
 export default function SiteFooter() {
   return (
-    <footer className="oik-footer oik-dark-surface border-t border-white/10 bg-[#101c18] text-primary-foreground">
+    <footer className="oik-footer oik-dark-surface border-t border-white/10 bg-foreground text-primary-foreground">
       <div className="mx-auto max-w-7xl px-4 py-20 sm:px-6 lg:px-8">
         <div className="grid gap-12 sm:grid-cols-2 lg:grid-cols-[1.35fr_1fr_0.8fr_1.2fr]">
           <div>

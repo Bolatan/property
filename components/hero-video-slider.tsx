@@ -113,7 +113,7 @@ export default function HeroVideoSlider() {
     <section
       aria-label="Featured properties"
       aria-roledescription="carousel"
-      className="oik-dark-surface relative flex min-h-[92svh] items-center overflow-hidden bg-slate-950 text-white"
+      className="oik-dark-surface relative flex min-h-[92svh] items-center overflow-hidden bg-black text-white"
       onPointerEnter={(event) => { if (event.pointerType === 'mouse') setIsHovered(true); }}
       onPointerLeave={() => setIsHovered(false)}
       onFocusCapture={() => setHasFocus(true)}
@@ -149,7 +149,7 @@ export default function HeroVideoSlider() {
           </video>
         )}
       </div>
-      <div className="absolute inset-0 bg-gradient-to-r from-black/80 via-black/55 to-black/25" />
+      <div className="absolute inset-0 bg-gradient-to-r from-primary/95 via-black/60 to-black/30" />
       <div className="absolute inset-0 bg-black/10" />
 
       <div className="relative mx-auto w-full max-w-7xl px-4 py-32 sm:px-6 lg:px-8">

@@ -104,10 +104,10 @@ export function BotpressWebchat() {
     <>
       <link rel="stylesheet" href={`${botpressBaseUrl}/edge/webchat.css`} />
       {status !== 'ready' && (
-        <aside aria-live="polite" className="fixed bottom-5 right-5 z-[70] max-w-[calc(100vw-40px)] rounded-xl border bg-white p-4 text-sm text-slate-900 shadow-lg">
+        <aside aria-live="polite" className="fixed bottom-5 right-5 z-[70] max-w-[calc(100vw-40px)] rounded-xl border bg-card p-4 text-sm text-card-foreground shadow-lg">
           <p>{status === 'connecting' ? 'Connecting to OiK chat…' : 'Chat is temporarily unavailable.'}</p>
           <div className="mt-2 flex flex-wrap items-center gap-3">
-            <a href={CHAT_WHATSAPP_URL} target="_blank" rel="noopener noreferrer" className="font-semibold text-emerald-800 underline">Chat on WhatsApp</a>
+            <a href={CHAT_WHATSAPP_URL} target="_blank" rel="noopener noreferrer" className="font-semibold text-primary underline">Chat on WhatsApp</a>
             {status === 'unavailable' && <button type="button" onClick={() => setRetry(value => value + 1)} className="underline">Try again</button>}
           </div>
         </aside>

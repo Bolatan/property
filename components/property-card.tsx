@@ -13,7 +13,7 @@ export default function PropertyCard({ property }: { property: Property }) {
         <div className="relative aspect-[4/3] overflow-hidden">
           {/* eslint-disable-next-line @next/next/no-img-element */}<img src={imgSrc(property.images?.[0] || property.image)} alt={property.title} className="h-full w-full object-cover motion-image" loading="lazy" />
           <div className="absolute inset-x-0 bottom-0 h-24 bg-gradient-to-t from-black/60 to-transparent" />
-          <Badge className={`absolute left-3 top-3 rounded-sm px-3 py-1 text-xs font-semibold ${property.status === 'rent' ? 'bg-sky-700' : property.status === 'sold' ? 'bg-neutral-700' : 'bg-accent'}`}>{statusLabel}</Badge>
+          <Badge className={`absolute left-3 top-3 rounded-sm px-3 py-1 text-xs font-semibold ${property.status === 'rent' ? 'bg-foreground' : property.status === 'sold' ? 'bg-neutral-700' : 'bg-accent'}`}>{statusLabel}</Badge>
           {property.featured && <Badge className="absolute right-3 top-3 rounded-sm bg-primary px-3 py-1 text-xs font-semibold">Featured</Badge>}
           <div className="absolute bottom-3 left-3 text-white"><p className="font-display text-2xl font-semibold drop-shadow">{formatNaira(property.price)}{property.priceLabel && <span className="text-sm font-normal opacity-80"> {property.priceLabel}</span>}</p></div>
         </div>

@@ -56,7 +56,7 @@ export default function PropertiesClient({ properties }: { properties: Property[
     <div className="min-h-screen">
       <SiteHeader />
 
-      <section className="bg-primary pb-16 pt-32 text-primary-foreground">
+      <section className="oik-dark-surface bg-primary pb-16 pt-32 text-primary-foreground">
         <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
           <p className="text-sm font-semibold uppercase tracking-widest text-accent">
             Find your favourite home

@@ -86,7 +86,7 @@ export default function SiteHeader() {
   }, [aboutOpen]);
 
   return (
-    <header className={`fixed inset-x-0 top-0 z-50 text-foreground transition-[background-color,border-color,box-shadow] duration-500 motion-reduce:transition-none ${scrolled ? 'bg-background/95 border-b border-border backdrop-blur-xl' : 'bg-background/90 border-b border-transparent backdrop-blur-md'}`}>
+    <header className={`fixed inset-x-0 top-0 z-50 text-foreground transition-[background-color,border-color,box-shadow] duration-500 motion-reduce:transition-none ${scrolled ? 'bg-background/95 border-b border-primary/20 backdrop-blur-xl' : 'bg-background/95 border-b border-transparent backdrop-blur-md'}`}>
       <div className="mx-auto flex h-16 max-w-7xl items-center justify-between px-4 sm:px-6 lg:px-8">
         <Link href="/" className="flex shrink-0 items-center px-1" aria-label="OiK Investment Limited home">
           <Image src="/oik-logo.png" alt="OiK Investment Limited" width={720} height={367} className="h-12 w-auto sm:h-14" priority />
