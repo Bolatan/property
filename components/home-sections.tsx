@@ -114,7 +114,7 @@ export default function HomeSections({
       </section>
 
       {/* Testimonial */}
-      <section className="oik-dark-surface bg-primary py-24 text-primary-foreground">
+      <section className="oik-dark-surface bg-foreground py-24 text-primary-foreground">
         <div className="mx-auto max-w-3xl animate-fade-up px-4 text-center sm:px-6">
           <Quote className="mx-auto h-10 w-10 text-accent" />
           <blockquote className="mt-6 font-display text-2xl font-medium leading-snug sm:text-3xl">

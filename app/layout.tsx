@@ -17,6 +17,7 @@ const poppins = Poppins({
 export const metadata: Metadata = {
   title: 'OiK Investment Limited — Real Estate Investment & Development in Nigeria',
   applicationName: 'OiK Investment Limited',
+  themeColor: '#0a3e27',
   icons: {
     icon: [
       { url: '/favicon.ico', sizes: 'any' },
