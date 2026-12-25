@@ -1,14 +1,14 @@
 import Link from 'next/link';
-import { ArrowLeft, Search } from 'lucide-react';
+import { ArrowLeft } from 'lucide-react';
 import SiteHeader from '@/components/site-header';
 import SiteFooter from '@/components/site-footer';
 import PropertyCard from '@/components/property-card';
 import { Button } from '@/components/ui/button';
 import { Properties, type PropertyDoc } from '@/lib/models';
-import { PROPERTY_CATEGORIES, propertyCategoryLabel, type Property } from '@/lib/property-types';
+import { propertyCategoryLabel, type Property } from '@/lib/property-types';
 import { filterPublicProperties, isPublicListing, propertyLocationOptions, readPropertyFilters, type LocationOption } from '@/lib/property-discovery';
-import { Input } from '@/components/ui/input';
-import StateLgaFields from '@/components/state-lga-fields';
+import PropertySearchForm from '@/components/property-search-form';
+import { buildPropertySuggestionIndex, type PropertySuggestionListing } from '@/lib/property-autocomplete';
 
 export const dynamic = 'force-dynamic';
 
@@ -42,10 +42,12 @@ export default async function PropertiesPage({ searchParams }: { searchParams?: 
   const heading = category === 'house' ? 'Available Houses' : category === 'plot' ? 'Available Plots' : category === 'flat' ? 'Available Flats' : category === 'commercial' ? 'Available Commercial Properties' : 'Available Properties';
   let properties: Property[] = [];
   let locations: LocationOption[] = [];
+  let suggestions: PropertySuggestionListing[] = [];
   let loadError = false;
   try {
     const inventory = await getProperties();
     locations = propertyLocationOptions(inventory);
+    suggestions = buildPropertySuggestionIndex(inventory);
     properties = filterPublicProperties(inventory, filters);
   } catch (error) {
     console.error('Unable to load properties page', error);
@@ -66,24 +68,7 @@ export default async function PropertiesPage({ searchParams }: { searchParams?: 
           </div>
           <p className="text-sm text-muted-foreground">{properties.length} {properties.length === 1 ? 'listing' : 'listings'}</p>
         </div>
-        <form key={JSON.stringify(filters)} action="/properties" method="get" className="mb-8 grid items-end gap-3 rounded-2xl border border-border bg-card p-4 sm:grid-cols-2 xl:grid-cols-[2fr_1fr_1fr_1fr_auto]">
-          <label className="flex min-w-0 flex-col gap-2 text-sm font-medium">
-            Search properties
-            <Input type="search" name="q" defaultValue={query} maxLength={160} placeholder="Title, keyword or location" />
-          </label>
-          <label className="flex min-w-0 flex-col gap-2 text-sm font-medium">
-            Property type
-            <select name="category" defaultValue={category ?? ''} className="h-10 w-full rounded-md border border-input bg-background px-3 text-sm">
-              <option value="">All types</option>
-              {PROPERTY_CATEGORIES.map(type => <option key={type} value={type}>{propertyCategoryLabel(type)}</option>)}
-            </select>
-          </label>
-          <StateLgaFields initialState={state ?? ''} initialLga={lga ?? ''} />
-          <div className="flex flex-wrap items-center gap-2">
-            <Button type="submit"><Search className="mr-2 h-4 w-4" />Search</Button>
-            {hasFilters && <Button asChild variant="ghost"><Link href="/properties">Clear filters</Link></Button>}
-          </div>
-        </form>
+        <PropertySearchForm key={JSON.stringify(filters)} filters={filters} listings={suggestions} hasFilters={hasFilters} />
         {location.startsWith('area:') && <p className="mb-4 text-sm text-muted-foreground">Showing the selected navigation area: {locations.find(option => option.value === location)?.label ?? 'No longer listed'}. Search again to replace the area with State/LGA filters.</p>}
         {loadError ? (
           <div role="alert" className="rounded-2xl border border-dashed border-border bg-card px-6 py-16 text-center"><h2 className="font-display text-2xl font-semibold">Properties are temporarily unavailable</h2><p className="mt-2 text-muted-foreground">Please try again shortly.</p></div>
