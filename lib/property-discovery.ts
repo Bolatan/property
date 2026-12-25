@@ -60,14 +60,19 @@ export function filteredPropertyHref(category: PropertyCategory, location: strin
   return '/properties?' + new URLSearchParams({ category, location }).toString();
 }
 
+export function matchesPublicPropertyScope(row: LocationListing, filters: PropertyFilters): boolean {
+  if (!isPublicListing(row)) return false;
+  if (filters.category && normalizePropertyType(row.type) !== filters.category) return false;
+  if (filters.state && canonicalState(row.state) !== filters.state) return false;
+  if (filters.lga && listingLga(row) !== filters.lga) return false;
+  if (filters.location && !optionsFor(row).some(option => option.value === filters.location)) return false;
+  return true;
+}
+
 export function filterPublicProperties<T extends SearchListing>(rows: T[], filters: PropertyFilters): T[] {
   const terms = normalize(filters.query).split(' ').filter(Boolean);
   return rows.filter(row => {
-    if (!isPublicListing(row)) return false;
-    if (filters.category && normalizePropertyType(row.type) !== filters.category) return false;
-    if (filters.state && canonicalState(row.state) !== filters.state) return false;
-    if (filters.lga && listingLga(row) !== filters.lga) return false;
-    if (filters.location && !optionsFor(row).some(option => option.value === filters.location)) return false;
+    if (!matchesPublicPropertyScope(row, filters)) return false;
     const text = normalize([row.title, row.description, row.location, row.state, listingLga(row), row.type, propertyCategoryLabel(row.type)].join(' '));
     return terms.every(term => text.includes(term));
   });
