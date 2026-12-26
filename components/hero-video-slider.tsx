@@ -149,7 +149,7 @@ export default function HeroVideoSlider() {
           </video>
         )}
       </div>
-      <div aria-hidden="true" className="oik-hero-overlay pointer-events-none absolute inset-0" />
+      <div aria-hidden="true" className="oik-hero-overlay--split pointer-events-none absolute inset-y-0 left-0 w-1/2" />
 
       <div className="relative mx-auto w-full max-w-7xl px-4 py-32 sm:px-6 lg:px-8">
         <div

@@ -129,8 +129,8 @@
   background: hsl(var(--primary));
   color: hsl(var(--primary-foreground));
 }
-/* Shared DarkGreen (#006400) tint for all image/video heroes.
-   Keep the text side strongly tinted, then fade to clear at the midpoint. */
+/* DarkGreen (#006400) hero tint. The Team hero fades to clear; the
+   landing and oil palm heroes use a solid overlay covering only the left half. */
 .oik-media-hero { background-color: #006400; color: #fff; }
 .oik-hero-overlay {
   background: linear-gradient(to right,
@@ -139,6 +139,9 @@
     rgb(0 100 0 / .75) 40%,
     rgb(0 100 0 / 0) 50%,
     transparent 100%);
+}
+.oik-hero-overlay--split {
+  background-color: rgb(0 100 0 / .95);
 }
 .oik-hero-copy :is(h1, p) { text-shadow: 0 1px 3px #002600, 0 2px 8px #002600, 0 2px 12px #002600; }
 .oik-post-hero { background-color: #006400; color: #fff; }
