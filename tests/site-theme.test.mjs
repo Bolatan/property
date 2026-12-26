@@ -59,20 +59,17 @@ test('ordinary public and dashboard surfaces retain the lime and white theme', (
   assert.doesNotMatch(read('components/property-card.tsx'), /bg-sky-|from-black|bg-foreground/);
 });
 
-test('inner image heroes have a uniform dark green overlay while the landing hero right half is clear', () => {
-  const uniform = css.match(/\.oik-hero-overlay\s*\{([^}]+)\}/)[1];
-  assert.match(uniform, /background:\s*rgb\(0 100 0 \/ \.65\);/);
-  assert.doesNotMatch(uniform, /gradient|transparent/);
-  const landing = css.match(/\.oik-hero-overlay--landing\s*\{([^}]+)\}/)[1];
-  assert.match(landing, /linear-gradient\(to right,/);
-  assert.match(landing, /rgb\(0 100 0 \/ \.75\) 0%/);
-  assert.match(landing, /rgb\(0 100 0 \/ 0\) 50%,\s*transparent 100%/);
-  const home = read('components/hero-video-slider.tsx');
-  assert.match(home, /oik-hero-overlay oik-hero-overlay--landing pointer-events-none absolute inset-0/);
-  assert.match(home, /oik-hero-copy max-w-2xl lg:max-w-\[50%\]/);
-  for (const path of ['app/team/page.tsx','app/oil-palm-investment/page.tsx']) {
+test('all image and video heroes use the same dark green left overlay and a fully clear right half', () => {
+  const overlay = css.match(/\.oik-hero-overlay\s*\{([^}]+)\}/)[1];
+  assert.match(overlay, /linear-gradient\(to right,/);
+  assert.match(overlay, /rgb\(0 100 0 \/ \.75\) 0%/);
+  assert.match(overlay, /rgb\(0 100 0 \/ 0\) 50%,\s*transparent 100%/);
+  assert.equal([...css.matchAll(/\.oik-hero-overlay\s*\{/g)].length, 1);
+  assert.doesNotMatch(css, /oik-hero-overlay--landing/);
+  for (const path of ['components/hero-video-slider.tsx','app/team/page.tsx','app/oil-palm-investment/page.tsx']) {
     const source = read(path);
     assert.match(source, /oik-hero-overlay pointer-events-none absolute inset-0/);
+    assert.match(source, /oik-hero-copy max-w-2xl lg:max-w-\[50%\]/);
     assert.doesNotMatch(source, /oik-hero-overlay--landing/);
   }
 });
@@ -83,7 +80,7 @@ test('image and video heroes retain white copy and dark-green next sections', ()
   for (const path of ['components/hero-video-slider.tsx','app/team/page.tsx','app/oil-palm-investment/page.tsx']) {
     const source = read(path);
     assert.match(source, /oik-media-hero/);
-    assert.match(source, /oik-hero-overlay(?: oik-hero-overlay--landing)? pointer-events-none absolute inset-0/);
+    assert.match(source, /oik-hero-overlay pointer-events-none absolute inset-0/);
     assert.match(source, /oik-hero-copy/);
     assert.doesNotMatch(source, /bg-brand-surface\/(?:90|95)|opacity-60|opacity-75/);
   }
