@@ -5,31 +5,31 @@
 :root {
   --font-display: var(--font-sans);
   --background: 0 0% 100%;
-  --foreground: 145 38% 16%;
+  --foreground: 85 35% 13%;
   --card: 0 0% 100%;
-  --card-foreground: 145 38% 16%;
+  --card-foreground: 85 35% 13%;
   --popover: 0 0% 100%;
-  --popover-foreground: 145 38% 16%;
-  --primary: 145 55% 25%;
+  --popover-foreground: 85 35% 13%;
+  --primary: 85 75% 24%;
   --primary-foreground: 0 0% 100%;
-  --secondary: 138 45% 94%;
-  --secondary-foreground: 145 38% 16%;
-  --muted: 139 34% 96%;
-  --muted-foreground: 142 23% 32%;
-  --accent: 145 55% 25%;
+  --secondary: 85 85% 94%;
+  --secondary-foreground: 85 35% 13%;
+  --muted: 85 45% 97%;
+  --muted-foreground: 85 20% 32%;
+  --accent: 85 75% 24%;
   --accent-foreground: 0 0% 100%;
   --destructive: 0 72% 46%;
   --destructive-foreground: 0 0% 98%;
   --success: 152 45% 34%;
   --warning: 38 92% 50%;
   --error: 0 72% 46%;
-  --border: 134 34% 87%;
-  --input: 142 20% 48%;
-  --ring: 145 55% 25%;
-  --brand-surface: 138 45% 94%;
-  --brand: 137 53% 80%;
-  --brand-hover: 137 49% 73%;
-  --brand-foreground: 145 38% 16%;
+  --border: 85 45% 85%;
+  --input: 85 24% 45%;
+  --ring: 85 75% 24%;
+  --brand-surface: 85 85% 94%;
+  --brand: 85 78% 55%;
+  --brand-hover: 85 75% 48%;
+  --brand-foreground: 85 35% 13%;
   --radius: 0.375rem;
 }
 
@@ -129,7 +129,7 @@
   background: hsl(var(--primary));
   color: hsl(var(--primary-foreground));
 }
-/* Light green and white throughout. Use deep green only for text and
+/* Lime green and white throughout. Use deep olive-lime only for text and
    interactive outlines, not large background surfaces. */
 .oik-home #contact {
   color: hsl(var(--card-foreground));
