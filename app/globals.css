@@ -141,7 +141,7 @@
     transparent 100%);
 }
 .oik-hero-overlay--split {
-  background-color: rgb(0 100 0 / .95);
+  background-color: rgb(0 100 0 / .85);
 }
 .oik-hero-copy :is(h1, p) { text-shadow: 0 1px 3px #002600, 0 2px 8px #002600, 0 2px 12px #002600; }
 .oik-post-hero { background-color: #006400; color: #fff; }
