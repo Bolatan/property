@@ -53,7 +53,7 @@ export default function HomeSections({
                   key={step.title}
                   className={`animate-fade-up reveal-delay-${i + 1} relative rounded-sm border border-border bg-card p-8`}
                 >
-                  <span className="absolute -top-5 left-8 flex h-11 w-11 items-center justify-center rounded-sm bg-primary font-display text-lg font-semibold text-primary-foreground">
+                  <span className="absolute -top-5 left-8 flex h-11 w-11 items-center justify-center rounded-sm border border-primary bg-brand font-display text-lg font-semibold text-brand-foreground">
                     {String(i + 1).padStart(2, '0')}
                   </span>
                   <Icon className="mt-4 h-9 w-9 text-accent" />
@@ -100,10 +100,9 @@ export default function HomeSections({
                   loading="lazy"
                 />
               </div>
-              <div className="absolute inset-0 bg-gradient-to-t from-black/75 via-black/20 to-transparent" />
-              <div className="oik-dark-surface absolute inset-x-0 bottom-0 p-6 text-white">
+              <div className="absolute inset-x-0 bottom-0 border-t border-border bg-brand-surface p-6 text-brand-foreground">
                 <h3 className="font-display text-2xl font-semibold">{p.state}</h3>
-                <p className="mt-1 text-sm text-white/80">{p.location}</p>
+                <p className="mt-1 text-sm text-muted-foreground">{p.location}</p>
                 <p className="mt-3 inline-flex items-center gap-2 text-sm font-semibold text-accent">
                   From {formatNaira(p.price)} <ArrowRight className="h-4 w-4" />
                 </p>
@@ -114,7 +113,7 @@ export default function HomeSections({
       </section>
 
       {/* Testimonial */}
-      <section className="oik-dark-surface bg-foreground py-24 text-primary-foreground">
+      <section className="bg-brand-surface py-24 text-brand-foreground">
         <div className="mx-auto max-w-3xl animate-fade-up px-4 text-center sm:px-6">
           <Quote className="mx-auto h-10 w-10 text-accent" />
           <blockquote className="mt-6 font-display text-2xl font-medium leading-snug sm:text-3xl">
@@ -122,7 +121,7 @@ export default function HomeSections({
             verified, every step was transparent — exactly what real estate in
             Nigeria should feel like.”
           </blockquote>
-          <p className="mt-6 text-sm font-semibold uppercase tracking-widest text-primary-foreground/70">
+          <p className="mt-6 text-sm font-semibold uppercase tracking-widest text-muted-foreground">
             Chiamaka N. · Homeowner, Ajah
           </p>
         </div>

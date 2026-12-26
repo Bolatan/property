@@ -61,16 +61,16 @@ export default async function Home() {
       <HeroVideoSlider />
 
       {/* Stats */}
-      <section className="oik-dark-surface border-b border-white/10 bg-primary text-primary-foreground">
+      <section className="border-b border-border bg-brand-surface text-brand-foreground">
         <div className="mx-auto grid max-w-7xl grid-cols-2 gap-y-8 px-4 py-12 sm:px-6 lg:grid-cols-4 lg:px-8">
           {stats.map((s, i) => (
             <div key={s.label} className={`animate-fade-up reveal-delay-${i % 3 + 1} oik-stat flex flex-col items-start gap-3 px-4 sm:px-6 lg:px-8`}>
-              <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-sm border border-white/20 text-accent">
+              <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-sm border border-primary/30 bg-card text-accent">
                 <s.icon className="h-5 w-5" />
               </span>
               <div>
-                <p className="font-display text-3xl font-medium text-primary-foreground">{s.value}</p>
-                <p className="text-sm text-primary-foreground/75">{s.label}</p>
+                <p className="font-display text-3xl font-medium text-primary">{s.value}</p>
+                <p className="text-sm text-muted-foreground">{s.label}</p>
               </div>
             </div>
           ))}
@@ -84,7 +84,7 @@ export default async function Home() {
             <p className="text-sm font-semibold uppercase tracking-widest text-accent">Handpicked for you</p>
             <h2 className="mt-2 font-display text-4xl font-medium sm:text-5xl">Featured Properties</h2>
           </div>
-          <Button asChild variant="outline" className="rounded-sm border-primary px-6 text-primary hover:bg-primary hover:text-primary-foreground">
+          <Button asChild variant="outline" className="rounded-sm border-primary px-6 text-primary hover:bg-brand hover:text-brand-foreground">
             <Link href="/properties">View all listings <ArrowRight className="ml-2 h-4 w-4" /></Link>
           </Button>
         </div>
@@ -98,18 +98,18 @@ export default async function Home() {
       <HomeSections steps={steps} properties={properties} />
 
       {/* About + Contact */}
-      <section id="about" className="oik-dark-surface border-t border-white/10 bg-primary py-24 text-primary-foreground">
+      <section id="about" className="border-t border-border bg-brand-surface py-24 text-brand-foreground">
         <div className="mx-auto grid max-w-7xl items-center gap-14 px-4 sm:px-6 lg:grid-cols-2 lg:px-8">
           <div className="animate-fade-up">
             <p className="text-sm font-semibold uppercase tracking-widest text-accent">About OiK Investment</p>
             <h2 className="mt-3 font-display text-4xl font-medium leading-tight sm:text-5xl">A fast-rising force in Nigerian real estate</h2>
-            <p className="mt-6 leading-relaxed text-primary-foreground/75">
+            <p className="mt-6 leading-relaxed text-muted-foreground">
               Founded with a vision to redefine real estate investment in Nigeria, OiK Investment Limited is a real estate development and investment company based in Lagos. We specialise in land acquisition, estate development, house sales, investment advisory and real estate education through our training platform — <span className="font-semibold text-accent">OiK Academy</span>.
             </p>
-            <p className="mt-4 leading-relaxed text-primary-foreground/75">
+            <p className="mt-4 leading-relaxed text-muted-foreground">
               From residential estates to commercial hubs, our projects are strategically located in growth areas — giving our clients peace of mind and high return on investment, backed by transparency, integrity and innovation.
             </p>
-            <div className="mt-8 flex items-center gap-3 text-sm text-primary-foreground/70">
+            <div className="mt-8 flex items-center gap-3 text-sm text-muted-foreground">
               <GraduationCap className="h-5 w-5 text-accent" /> Real estate education through OiK Academy
             </div>
           </div>

@@ -55,7 +55,7 @@ export default async function PropertiesPage({ searchParams }: { searchParams?: 
   }
 
   return (
-    <div className="min-h-screen">
+    <div className="min-h-screen bg-brand-surface/50">
       <SiteHeader />
       <main className="mx-auto min-h-[70vh] max-w-7xl px-4 pb-20 pt-28 sm:px-6 lg:px-8">
         <div className="mb-10 flex flex-wrap items-end justify-between gap-5">

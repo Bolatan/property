@@ -12,10 +12,9 @@ export default function PropertyCard({ property }: { property: Property }) {
       <article>
         <div className="relative aspect-[4/3] overflow-hidden">
           {/* eslint-disable-next-line @next/next/no-img-element */}<img src={imgSrc(property.images?.[0] || property.image)} alt={property.title} className="h-full w-full object-cover motion-image" loading="lazy" />
-          <div className="absolute inset-x-0 bottom-0 h-24 bg-gradient-to-t from-black/60 to-transparent" />
-          <Badge className={`absolute left-3 top-3 rounded-sm px-3 py-1 text-xs font-semibold ${property.status === 'rent' ? 'bg-foreground' : property.status === 'sold' ? 'bg-neutral-700' : 'bg-accent'}`}>{statusLabel}</Badge>
-          {property.featured && <Badge className="absolute right-3 top-3 rounded-sm bg-primary px-3 py-1 text-xs font-semibold">Featured</Badge>}
-          <div className="absolute bottom-3 left-3 text-white"><p className="font-display text-2xl font-semibold drop-shadow">{formatNaira(property.price)}{property.priceLabel && <span className="text-sm font-normal opacity-80"> {property.priceLabel}</span>}</p></div>
+          <Badge className={`absolute left-3 top-3 rounded-sm px-3 py-1 text-xs font-semibold ${property.status === 'rent' ? 'bg-white' : property.status === 'sold' ? 'bg-muted' : 'bg-brand'}`}>{statusLabel}</Badge>
+          {property.featured && <Badge className="absolute right-3 top-3 rounded-sm bg-brand-surface px-3 py-1 text-xs font-semibold">Featured</Badge>}
+          <div className="absolute bottom-3 left-3 max-w-[calc(100%-1.5rem)] rounded-sm border border-border bg-white px-3 py-2 text-primary"><p className="font-display text-2xl font-semibold">{formatNaira(property.price)}{property.priceLabel && <span className="text-sm font-normal opacity-80"> {property.priceLabel}</span>}</p></div>
         </div>
         <div className="p-5"><h3 className="font-display text-xl font-medium text-foreground">{property.title}</h3><p className="mt-1 flex items-center gap-1.5 text-sm text-muted-foreground"><MapPin className="h-4 w-4 text-accent" />{property.location} · {propertyCategoryLabel(property.type)}</p><p className="mt-3 line-clamp-2 text-sm leading-relaxed text-muted-foreground">{property.description}</p>
           <div className="mt-4 flex items-center gap-5 border-t border-border pt-4 text-sm text-muted-foreground">{property.bedrooms > 0 && <span className="flex items-center gap-1.5"><BedDouble className="h-4 w-4" />{property.bedrooms} Beds</span>}{property.bathrooms > 0 && <span className="flex items-center gap-1.5"><Bath className="h-4 w-4" />{property.bathrooms} Baths</span>}<span className="flex items-center gap-1.5"><Maximize className="h-4 w-4" />{property.areaSqm} m²</span></div>

@@ -79,10 +79,10 @@ export default function PropertySearchAutocomplete({ listings, filters, initialQ
               <li key={item.value} id={optionId(index)} role="option" aria-selected={activeIndex === index}
                 onPointerDown={event => event.preventDefault()}
                 onClick={() => choose(item)}
-                className={'flex cursor-pointer items-start gap-2 rounded px-3 py-2.5 text-sm ' + (activeIndex === index ? 'bg-primary text-primary-foreground' : 'hover:bg-muted')}>
+                className={'flex cursor-pointer items-start gap-2 rounded px-3 py-2.5 text-sm ' + (activeIndex === index ? 'bg-brand text-brand-foreground' : 'hover:bg-muted')}>
                 <Icon className="mt-0.5 h-4 w-4 shrink-0" aria-hidden="true" />
                 <span className="min-w-0 flex-1 break-words font-medium">{item.value}</span>
-                <span className={'shrink-0 text-xs ' + (activeIndex === index ? 'text-primary-foreground' : 'text-muted-foreground')}>{item.kind}</span>
+                <span className={'shrink-0 text-xs ' + (activeIndex === index ? 'text-brand-foreground' : 'text-muted-foreground')}>{item.kind}</span>
               </li>
             );
           })}

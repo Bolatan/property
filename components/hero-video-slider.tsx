@@ -113,7 +113,7 @@ export default function HeroVideoSlider() {
     <section
       aria-label="Featured properties"
       aria-roledescription="carousel"
-      className="oik-dark-surface relative flex min-h-[92svh] items-center overflow-hidden bg-black text-white"
+      className="relative flex min-h-[92svh] items-center overflow-hidden bg-brand-surface text-brand-foreground"
       onPointerEnter={(event) => { if (event.pointerType === 'mouse') setIsHovered(true); }}
       onPointerLeave={() => setIsHovered(false)}
       onFocusCapture={() => setHasFocus(true)}
@@ -149,8 +149,7 @@ export default function HeroVideoSlider() {
           </video>
         )}
       </div>
-      <div className="absolute inset-0 bg-gradient-to-r from-primary/95 via-black/60 to-black/30" />
-      <div className="absolute inset-0 bg-black/10" />
+      <div className="absolute inset-0 bg-brand-surface/95 lg:bg-transparent lg:bg-gradient-to-r from-brand-surface via-brand-surface/95 to-brand-surface/20" />
 
       <div className="relative mx-auto w-full max-w-7xl px-4 py-32 sm:px-6 lg:px-8">
         <div
@@ -159,21 +158,21 @@ export default function HeroVideoSlider() {
           aria-live={rotationPaused ? 'polite' : 'off'}
           aria-atomic="true"
         >
-          <p className="hero-reveal mb-4 inline-flex items-center gap-2 border-l border-accent pl-4 text-sm tracking-wide text-white/90">
+          <p className="hero-reveal mb-4 inline-flex items-center gap-2 border-l border-accent pl-4 text-sm tracking-wide text-primary">
             <MapPin className="h-4 w-4 text-accent" /> {activeSlide.location}
           </p>
           <h1 className="hero-reveal-title font-display text-4xl font-medium leading-[1.12] sm:text-6xl lg:text-7xl">
             {activeSlide.title}{' '}
             <span className="text-accent">{activeSlide.highlight}</span>
           </h1>
-          <p className="hero-reveal hero-reveal-description mt-6 max-w-xl text-lg leading-relaxed text-white/80">
+          <p className="hero-reveal hero-reveal-description mt-6 max-w-xl text-lg leading-relaxed text-foreground">
             {activeSlide.description}
           </p>
           <div className="hero-reveal hero-reveal-actions mt-10 flex flex-wrap gap-4">
             <Button
               asChild
               size="lg"
-              className="rounded-sm bg-accent px-8 py-6 text-base font-medium text-accent-foreground hover:bg-accent/90"
+              className="rounded-sm px-8 py-6 text-base font-medium"
             >
               <Link href="/properties">
                 Browse Properties <ArrowRight className="ml-2 h-5 w-5" />
@@ -183,7 +182,7 @@ export default function HeroVideoSlider() {
               asChild
               size="lg"
               variant="outline"
-              className="rounded-sm border-white/40 bg-white/10 px-8 py-6 text-base font-medium text-white backdrop-blur hover:bg-white/20 hover:text-white"
+              className="rounded-sm border-primary bg-white px-8 py-6 text-base font-medium text-primary hover:bg-brand"
             >
               <a href="#contact">Book a Consultation</a>
             </Button>
@@ -201,7 +200,7 @@ export default function HeroVideoSlider() {
               aria-label={`Show slide ${index + 1}: ${slide.highlight}`}
               aria-current={index === activeIndex ? 'true' : undefined}
               className={`h-1.5 rounded-full transition-all ${
-                index === activeIndex ? 'w-10 bg-accent' : 'w-5 bg-white/60 hover:bg-white'
+                index === activeIndex ? 'w-10 bg-primary' : 'w-5 bg-primary/40 hover:bg-primary/70'
               }`}
             />
           ))}
@@ -213,7 +212,7 @@ export default function HeroVideoSlider() {
             size="icon"
             onClick={() => showSlide(activeIndex - 1)}
             aria-label="Previous slide"
-            className="rounded-full bg-black/25 text-white hover:bg-black/50 hover:text-white"
+            className="rounded-full border border-primary bg-white text-primary hover:bg-brand"
           >
             <ArrowLeft className="h-5 w-5" />
           </Button>
@@ -223,7 +222,7 @@ export default function HeroVideoSlider() {
             size="icon"
             onClick={() => showSlide(activeIndex + 1)}
             aria-label="Next slide"
-            className="rounded-full bg-black/25 text-white hover:bg-black/50 hover:text-white"
+            className="rounded-full border border-primary bg-white text-primary hover:bg-brand"
           >
             <ArrowRight className="h-5 w-5" />
           </Button>
@@ -234,7 +233,7 @@ export default function HeroVideoSlider() {
             onClick={() => setIsPaused((paused) => !paused)}
             disabled={!motionAllowed}
             aria-label={!motionAllowed ? 'Automatic rotation disabled by reduced motion preference' : isPaused ? 'Resume slide rotation' : 'Pause slide rotation'}
-            className="rounded-full bg-black/25 text-white hover:bg-black/50 hover:text-white"
+            className="rounded-full border border-primary bg-white text-primary hover:bg-brand"
           >
             {isPaused ? <Play className="h-4 w-4" /> : <Pause className="h-4 w-4" />}
           </Button>
@@ -243,7 +242,7 @@ export default function HeroVideoSlider() {
       <a
         href="#featured-properties"
         aria-label="Scroll to featured properties"
-        className="absolute bottom-7 left-1/2 z-10 hidden -translate-x-1/2 text-white/70 transition hover:text-white lg:block"
+        className="absolute bottom-7 left-1/2 z-10 hidden -translate-x-1/2 rounded-full border border-primary bg-white p-2 text-primary transition hover:bg-brand lg:block"
       >
         <ArrowDown className="h-5 w-5" />
       </a>

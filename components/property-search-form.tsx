@@ -24,7 +24,7 @@ export default function PropertySearchForm({ filters, listings, hasFilters }: {
     lga: location.lga || undefined, location: '', query: '',
   }), [category, location]);
   return (
-    <form action="/properties" method="get" className="mb-8 grid items-end gap-3 rounded-2xl border border-border bg-card p-4 sm:grid-cols-2 xl:grid-cols-[2fr_1fr_1fr_1fr_auto]">
+    <form action="/properties" method="get" className="mb-8 grid items-end gap-3 rounded-2xl border border-border bg-brand-surface p-4 sm:grid-cols-2 xl:grid-cols-[2fr_1fr_1fr_1fr_auto]">
       <PropertySearchAutocomplete listings={listings} filters={scope} initialQuery={filters.query} />
       <label className="flex min-w-0 flex-col gap-2 text-sm font-medium">
         Property type

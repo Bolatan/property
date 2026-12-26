@@ -5,27 +5,31 @@
 :root {
   --font-display: var(--font-sans);
   --background: 0 0% 100%;
-  --foreground: 0 0% 6%;
+  --foreground: 145 38% 16%;
   --card: 0 0% 100%;
-  --card-foreground: 0 0% 6%;
+  --card-foreground: 145 38% 16%;
   --popover: 0 0% 100%;
-  --popover-foreground: 0 0% 6%;
-  --primary: 154 73% 14%;
+  --popover-foreground: 145 38% 16%;
+  --primary: 145 55% 25%;
   --primary-foreground: 0 0% 100%;
-  --secondary: 150 24% 95%;
-  --secondary-foreground: 154 73% 14%;
-  --muted: 150 12% 95%;
-  --muted-foreground: 0 0% 30%;
-  --accent: 153 63% 24%;
+  --secondary: 138 45% 94%;
+  --secondary-foreground: 145 38% 16%;
+  --muted: 139 34% 96%;
+  --muted-foreground: 142 23% 32%;
+  --accent: 145 55% 25%;
   --accent-foreground: 0 0% 100%;
   --destructive: 0 72% 46%;
   --destructive-foreground: 0 0% 98%;
   --success: 152 45% 34%;
   --warning: 38 92% 50%;
   --error: 0 72% 46%;
-  --border: 150 10% 85%;
-  --input: 0 0% 56%;
-  --ring: 154 73% 14%;
+  --border: 134 34% 87%;
+  --input: 142 20% 48%;
+  --ring: 145 55% 25%;
+  --brand-surface: 138 45% 94%;
+  --brand: 137 53% 80%;
+  --brand-hover: 137 49% 73%;
+  --brand-foreground: 145 38% 16%;
   --radius: 0.375rem;
 }
 
@@ -125,29 +129,13 @@
   background: hsl(var(--primary));
   color: hsl(var(--primary-foreground));
 }
-.oik-dark-surface ::selection {
-  background: hsl(var(--primary-foreground));
-  color: hsl(var(--primary));
-}
-.oik-home #contact ::selection {
-  background: hsl(var(--primary));
-  color: hsl(var(--primary-foreground));
-}
-
-/* OiK brand: dark green, white and near-black. Muted tints are derived from the palette. */
-.oik-dark-surface {
-  --accent: 150 24% 95%;
-  --accent-foreground: 154 73% 14%;
-  --ring: 0 0% 100%;
-}
+/* Light green and white throughout. Use deep green only for text and
+   interactive outlines, not large background surfaces. */
 .oik-home #contact {
-  --accent: 153 63% 24%;
-  --accent-foreground: 0 0% 100%;
-  --ring: 154 73% 14%;
   color: hsl(var(--card-foreground));
 }
 .oik-home section[id], .oik-home #contact { scroll-margin-top: 5rem; }
-.oik-home .oik-stat + .oik-stat { border-left: 1px solid hsl(var(--primary-foreground) / .15); }
+.oik-home .oik-stat + .oik-stat { border-left: 1px solid hsl(var(--primary) / .2); }
 @media (max-width: 1023px) {
   .oik-home .oik-stat:nth-child(odd) { border-left: 0; }
 }

@@ -15,6 +15,12 @@ const config: Config = {
       },
       colors: {
         background: 'hsl(var(--background))',
+        brand: {
+          DEFAULT: 'hsl(var(--brand))',
+          surface: 'hsl(var(--brand-surface))',
+          hover: 'hsl(var(--brand-hover))',
+          foreground: 'hsl(var(--brand-foreground))',
+        },
         foreground: 'hsl(var(--foreground))',
         card: {
           DEFAULT: 'hsl(var(--card))',

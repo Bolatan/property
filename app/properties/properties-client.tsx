@@ -56,7 +56,7 @@ export default function PropertiesClient({ properties }: { properties: Property[
     <div className="min-h-screen">
       <SiteHeader />
 
-      <section className="oik-dark-surface bg-primary pb-16 pt-32 text-primary-foreground">
+      <section className="bg-brand-surface pb-16 pt-32 text-brand-foreground">
         <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
           <p className="text-sm font-semibold uppercase tracking-widest text-accent">
             Find your favourite home
@@ -64,7 +64,7 @@ export default function PropertiesClient({ properties }: { properties: Property[
           <h1 className="mt-3 font-display text-4xl font-semibold sm:text-5xl">
             Explore our listings
           </h1>
-          <p className="mt-4 max-w-2xl text-primary-foreground/70">
+          <p className="mt-4 max-w-2xl text-muted-foreground">
             A great platform to buy, sell and rent properties — filter by
             budget, location and must-have features.
           </p>
@@ -150,7 +150,7 @@ export default function PropertiesClient({ properties }: { properties: Property[
               size="lg"
               variant="outline"
               onClick={() => setVisible((v) => v + 6)}
-              className="rounded-full border-primary px-10 text-primary hover:bg-primary hover:text-primary-foreground"
+              className="rounded-full border-primary px-10 text-primary hover:bg-brand hover:text-brand-foreground"
             >
               Load more
             </Button>
