@@ -129,13 +129,10 @@
   background: hsl(var(--primary));
   color: hsl(var(--primary-foreground));
 }
-/* DarkGreen (#006400) tint, even across image heroes by default.
-   Only the landing video hero fades away, leaving its entire right half clear. */
+/* Shared DarkGreen (#006400) tint for all image/video heroes.
+   Fade toward the midpoint, leaving the entire right half clear. */
 .oik-media-hero { background-color: #006400; color: #fff; }
 .oik-hero-overlay {
-  background: rgb(0 100 0 / .65);
-}
-.oik-hero-overlay--landing {
   background: linear-gradient(to right,
     rgb(0 100 0 / .75) 0%,
     rgb(0 100 0 / .65) 30%,
