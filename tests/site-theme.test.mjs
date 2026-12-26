@@ -61,7 +61,7 @@ test('ordinary public and dashboard surfaces retain the lime and white theme', (
 
 test('landing and oil palm image heroes have a flat dark green left half with no gradient or right overlay', () => {
   const split = css.match(/\.oik-hero-overlay--split\s*\{([^}]+)\}/)[1];
-  assert.match(split, /background-color:\s*rgb\(0 100 0 \/ \.95\);/);
+  assert.match(split, /background-color:\s*rgb\(0 100 0 \/ \.85\);/);
   assert.doesNotMatch(split, /gradient|background-image/);
   for (const path of ['components/hero-video-slider.tsx','app/oil-palm-investment/page.tsx']) {
     const source = read(path);
