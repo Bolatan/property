@@ -129,20 +129,20 @@
   background: hsl(var(--primary));
   color: hsl(var(--primary-foreground));
 }
-/* Forest green image/video tint, with a stronger scrim behind the text.
-   Keep the media visible; the desktop image side has a lighter tint. */
+/* DarkGreen (#006400) tint, even across image heroes by default.
+   Only the landing video hero fades away, leaving its entire right half clear. */
 .oik-media-hero { background-color: #006400; color: #fff; }
 .oik-hero-overlay {
-  background: linear-gradient(rgb(0 48 0 / .62), rgb(0 48 0 / .62)),
-    rgb(34 139 34 / .45); /* ForestGreen #228b22 */
+  background: rgb(0 100 0 / .65);
 }
-@media (min-width: 1024px) {
-  .oik-hero-overlay {
-    background: linear-gradient(90deg, rgb(0 48 0 / .65) 0%, rgb(0 48 0 / .62) 55%, transparent 100%),
-      linear-gradient(90deg, rgb(34 139 34 / .45), rgb(34 139 34 / .25));
-  }
+.oik-hero-overlay--landing {
+  background: linear-gradient(to right,
+    rgb(0 100 0 / .75) 0%,
+    rgb(0 100 0 / .65) 30%,
+    rgb(0 100 0 / 0) 50%,
+    transparent 100%);
 }
-.oik-hero-copy :is(h1, p) { text-shadow: 0 1px 4px #002600, 0 2px 12px #002600; }
+.oik-hero-copy :is(h1, p) { text-shadow: 0 1px 3px #002600, 0 2px 8px #002600, 0 2px 12px #002600; }
 .oik-post-hero { background-color: #006400; color: #fff; }
 
 .oik-home #contact {
