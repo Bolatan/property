@@ -24,7 +24,7 @@ export default function BusinessPage() {
   }, []);
   const report = data?.report;
   const properties = report?.properties.filter(p => (!category || p.category === category) && (p.title + ' ' + p.id).toLowerCase().includes(search.toLowerCase())) || [];
-  return <div className="min-h-screen bg-muted/30"><SiteHeader/><main className="mx-auto max-w-7xl px-4 pb-20 pt-28 sm:px-6 lg:px-8">
+  return <div className="min-h-screen bg-brand-surface"><SiteHeader/><main className="mx-auto max-w-7xl px-4 pb-20 pt-28 sm:px-6 lg:px-8">
     <Link href="/account" className="text-sm text-muted-foreground underline">Back to account</Link>
     <div className="mt-5 flex flex-wrap items-end justify-between gap-4"><div><h1 className="font-display text-4xl font-semibold">Business management</h1><p className="mt-2 text-muted-foreground">Manage commercial operations and monitor website performance.</p></div>
     {data && <div className="flex gap-2"><Button asChild variant="outline"><a href="/api/business?format=csv" download>Export CSV</a></Button><Button asChild variant="outline"><a href="/api/business?format=pdf" download>Export PDF</a></Button></div>}</div>

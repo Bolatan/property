@@ -5,7 +5,6 @@ import { readFileSync } from 'node:fs';
 const read = path => readFileSync(new URL('../' + path, import.meta.url), 'utf8');
 const css = read('app/globals.css');
 const root = css.match(/:root\s*\{([^}]+)\}/)[1];
-const inverse = css.match(/\.oik-dark-surface\s*\{([^}]+)\}/)[1];
 
 function rgb(scope, token) {
   const match = scope.match(new RegExp('--' + token + ':\\s*(\\d+)\\s+(\\d+)%\\s+(\\d+)%'));
@@ -24,29 +23,38 @@ function contrast(a,b) {
   const l = [luminance(a),luminance(b)].sort((x,y) => y-x);
   return (l[0]+.05)/(l[1]+.05);
 }
-test('brand has white surfaces, near-black text and dark green primary', () => {
+test('brand has white cards and light green surfaces and controls', () => {
   assert.deepEqual(rgb(root,'background'), [1,1,1]);
   assert.deepEqual(rgb(root,'card'), [1,1,1]);
-  assert.deepEqual(rgb(root,'foreground'), [.06,.06,.06]);
-  const [r,g,b] = rgb(root,'primary');
-  assert.ok(g > b && b > r && g < .35);
-  assert.doesNotMatch(css, /--gold:|warm metallic/);
-});
-test('shared text, actions, inverse surfaces and form outlines retain contrast', () => {
-  for (const [a,b] of [['foreground','background'],['card-foreground','card'],['muted-foreground','muted'],['muted-foreground','background'],['accent','background'],['accent-foreground','accent'],['primary-foreground','primary'],['secondary-foreground','secondary']]) {
-    assert.ok(contrast(rgb(root,a),rgb(root,b)) >= 4.5, a + ' on ' + b);
+  for (const token of ['brand-surface','brand','brand-hover']) {
+    const [r,g,b] = rgb(root,token);
+    assert.ok(g > b && b > r && Math.min(r,g,b) > .5, token);
   }
-  assert.ok(contrast(rgb(root,'input'),rgb(root,'background')) >= 3);
-  assert.ok(contrast(rgb(inverse,'accent'),rgb(root,'primary')) >= 4.5);
-  assert.ok(contrast(rgb(inverse,'accent'),rgb(root,'foreground')) >= 4.5);
-  assert.ok(contrast(rgb(inverse,'accent-foreground'),rgb(inverse,'accent')) >= 4.5);
+  assert.doesNotMatch(css, /--gold:|oik-dark-surface/);
 });
-test('dark surface accents explicitly scoped and contact form stays readable', () => {
-  for (const path of ['app/page.tsx','components/hero-video-slider.tsx','components/home-sections.tsx','components/site-footer.tsx','app/properties/properties-client.tsx','app/team/page.tsx','app/blog/page.tsx','app/oil-palm-investment/page.tsx']) {
-    assert.match(read(path), /oik-dark-surface/, path);
+test('shared text, links, actions, light surfaces and form outlines retain contrast', () => {
+  for (const [a,b] of [
+    ['foreground','background'],['card-foreground','card'],['muted-foreground','muted'],
+    ['muted-foreground','background'],['accent','background'],['accent-foreground','accent'],
+    ['primary-foreground','primary'],['secondary-foreground','secondary'],
+    ['brand-foreground','brand'],['brand-foreground','brand-hover'],['brand-foreground','brand-surface'],
+    ['foreground','brand-surface'],['muted-foreground','brand-surface'],['accent','brand-surface'],
+  ]) assert.ok(contrast(rgb(root,a),rgb(root,b)) >= 4.5, a + ' on ' + b);
+  for (const surface of ['background','brand-surface']) {
+    assert.ok(contrast(rgb(root,'input'),rgb(root,surface)) >= 3, 'input outline on ' + surface);
+    assert.ok(contrast(rgb(root,'ring'),rgb(root,surface)) >= 3, 'focus ring on ' + surface);
+  }
+});
+test('large public and dashboard surfaces use light green, not dark styling', () => {
+  for (const path of ['app/page.tsx','components/hero-video-slider.tsx','components/home-sections.tsx','components/site-footer.tsx','app/properties/page.tsx','app/properties/properties-client.tsx','app/team/page.tsx','app/blog/page.tsx','app/oil-palm-investment/page.tsx','app/account/page.tsx','app/admin/page.tsx','app/business/page.tsx','components/property-detail.tsx']) {
+    const source = read(path);
+    assert.match(source, /bg-brand-surface/, path);
+    assert.doesNotMatch(source, /oik-dark-surface|bg-black|from-black/, path);
   }
   assert.match(css, /\.oik-home #contact\s*\{[^}]*color: hsl\(var\(--card-foreground\)\)/);
-  assert.match(read('components/site-footer.tsx'), /bg-foreground text-primary-foreground/);
-  assert.match(read('app/layout.tsx'), /themeColor: '#0a3e27'/);
-  assert.doesNotMatch(read('components/property-card.tsx'), /bg-sky-/);
+  assert.match(read('components/site-footer.tsx'), /bg-brand-surface text-brand-foreground/);
+  assert.match(read('app/layout.tsx'), /themeColor: '#e9f7ed'/);
+  assert.match(read('components/ui/button.tsx'), /default: 'border border-primary bg-brand text-brand-foreground/);
+  assert.match(read('components/property-search-autocomplete.tsx'), /bg-brand text-brand-foreground/);
+  assert.doesNotMatch(read('components/property-card.tsx'), /bg-sky-|from-black|bg-foreground/);
 });

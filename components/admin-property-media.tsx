@@ -107,7 +107,7 @@ export default function AdminPropertyMedia({ propertyId, initialMedia, initialCo
         <h3 id="property-media-heading" className="mt-1 font-display text-xl font-semibold">Photos and videos</h3>
         <p className="mt-1 max-w-2xl text-sm leading-relaxed text-muted-foreground">Upload directly from your device. Images can be up to 20 MB and videos up to 200 MB each; each property has a 500 MB total limit.</p>
       </div>
-      <label htmlFor={`property-media-${propertyId}`} className="inline-flex min-h-10 cursor-pointer items-center justify-center gap-2 rounded-md bg-primary px-4 py-2 text-sm font-medium text-primary-foreground hover:bg-primary/90 focus-within:ring-2 focus-within:ring-ring focus-within:ring-offset-2">
+      <label htmlFor={`property-media-${propertyId}`} className="inline-flex min-h-10 cursor-pointer items-center justify-center gap-2 rounded-md border border-primary bg-brand px-4 py-2 text-sm font-medium text-brand-foreground hover:bg-brand-hover focus-within:ring-2 focus-within:ring-ring focus-within:ring-offset-2">
         <input id={`property-media-${propertyId}`} type="file" accept={ACCEPTED_TYPES} multiple disabled={busy || disabled} onChange={handleFiles} className="sr-only" aria-describedby={`property-media-help-${propertyId}`} />
         {busy ? <LoaderCircle aria-hidden="true" className="size-4 animate-spin" /> : <Upload aria-hidden="true" className="size-4" />}
         {busy ? 'Working…' : 'Choose files'}
