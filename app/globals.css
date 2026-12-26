@@ -129,13 +129,27 @@
   background: hsl(var(--primary));
   color: hsl(var(--primary-foreground));
 }
-/* Lime green and white throughout. Use deep olive-lime only for text and
-   interactive outlines, not large background surfaces. */
+/* Forest green image/video tint, with a stronger scrim behind the text.
+   Keep the media visible; the desktop image side has a lighter tint. */
+.oik-media-hero { background-color: #006400; color: #fff; }
+.oik-hero-overlay {
+  background: linear-gradient(rgb(0 48 0 / .62), rgb(0 48 0 / .62)),
+    rgb(34 139 34 / .45); /* ForestGreen #228b22 */
+}
+@media (min-width: 1024px) {
+  .oik-hero-overlay {
+    background: linear-gradient(90deg, rgb(0 48 0 / .65) 0%, rgb(0 48 0 / .62) 55%, transparent 100%),
+      linear-gradient(90deg, rgb(34 139 34 / .45), rgb(34 139 34 / .25));
+  }
+}
+.oik-hero-copy :is(h1, p) { text-shadow: 0 1px 4px #002600, 0 2px 12px #002600; }
+.oik-post-hero { background-color: #006400; color: #fff; }
+
 .oik-home #contact {
   color: hsl(var(--card-foreground));
 }
 .oik-home section[id], .oik-home #contact { scroll-margin-top: 5rem; }
-.oik-home .oik-stat + .oik-stat { border-left: 1px solid hsl(var(--primary) / .2); }
+.oik-home .oik-stat + .oik-stat { border-left: 1px solid rgb(255 255 255 / .25); }
 @media (max-width: 1023px) {
   .oik-home .oik-stat:nth-child(odd) { border-left: 0; }
 }

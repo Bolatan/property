@@ -39,3 +39,18 @@ test('live insights preserve the three-card layout with story-specific images an
   assert.match(news, /article.source/);
   assert.match(news, /article.publishedAt/);
 });
+
+test('news refresh uses the server TTL, bypasses browser and CDN caches and retries', () => {
+  const news = read('components/news-insights.tsx');
+  assert.match(news, /fetch\('\/api\/news', \{ cache: 'no-store'/);
+  assert.match(news, /Date.parse\(result.checkedAt\) \+ NEWS_REFRESH_MS/);
+  assert.match(news, /Date.now\(\) \+ NEWS_RETRY_MS/);
+  assert.match(news, /visibilitychange/);
+  assert.match(news, /addEventListener\('focus'/);
+  assert.match(news, /Refresh headlines/);
+  assert.match(news, /Last successful check/);
+  const api = read('app/api/news/route.ts');
+  assert.match(api, /'Cache-Control': 'no-store, max-age=0'/);
+  assert.match(api, /'Vercel-CDN-Cache-Control': 'no-store'/);
+  assert.doesNotMatch(api, /s-maxage|stale-while-revalidate/);
+});

@@ -113,7 +113,7 @@ export default function HeroVideoSlider() {
     <section
       aria-label="Featured properties"
       aria-roledescription="carousel"
-      className="relative flex min-h-[92svh] items-center overflow-hidden bg-brand-surface text-brand-foreground"
+      className="relative flex min-h-[92svh] items-center overflow-hidden oik-media-hero"
       onPointerEnter={(event) => { if (event.pointerType === 'mouse') setIsHovered(true); }}
       onPointerLeave={() => setIsHovered(false)}
       onFocusCapture={() => setHasFocus(true)}
@@ -149,23 +149,23 @@ export default function HeroVideoSlider() {
           </video>
         )}
       </div>
-      <div className="absolute inset-0 bg-brand-surface/95 lg:bg-transparent lg:bg-gradient-to-r from-brand-surface via-brand-surface/95 to-brand-surface/20" />
+      <div aria-hidden="true" className="oik-hero-overlay pointer-events-none absolute inset-0" />
 
       <div className="relative mx-auto w-full max-w-7xl px-4 py-32 sm:px-6 lg:px-8">
         <div
           key={activeIndex}
-          className="max-w-2xl"
+          className="oik-hero-copy max-w-2xl"
           aria-live={rotationPaused ? 'polite' : 'off'}
           aria-atomic="true"
         >
-          <p className="hero-reveal mb-4 inline-flex items-center gap-2 border-l border-accent pl-4 text-sm tracking-wide text-primary">
-            <MapPin className="h-4 w-4 text-accent" /> {activeSlide.location}
+          <p className="hero-reveal mb-4 inline-flex items-center gap-2 border-l border-lime-200 pl-4 text-sm tracking-wide text-white">
+            <MapPin className="h-4 w-4 text-lime-200" /> {activeSlide.location}
           </p>
           <h1 className="hero-reveal-title font-display text-4xl font-medium leading-[1.12] sm:text-6xl lg:text-7xl">
             {activeSlide.title}{' '}
-            <span className="text-accent">{activeSlide.highlight}</span>
+            <span className="text-lime-200">{activeSlide.highlight}</span>
           </h1>
-          <p className="hero-reveal hero-reveal-description mt-6 max-w-xl text-lg leading-relaxed text-foreground">
+          <p className="hero-reveal hero-reveal-description mt-6 max-w-xl text-lg leading-relaxed text-white">
             {activeSlide.description}
           </p>
           <div className="hero-reveal hero-reveal-actions mt-10 flex flex-wrap gap-4">
@@ -200,7 +200,7 @@ export default function HeroVideoSlider() {
               aria-label={`Show slide ${index + 1}: ${slide.highlight}`}
               aria-current={index === activeIndex ? 'true' : undefined}
               className={`h-1.5 rounded-full transition-all ${
-                index === activeIndex ? 'w-10 bg-primary' : 'w-5 bg-primary/40 hover:bg-primary/70'
+                index === activeIndex ? 'w-10 bg-white' : 'w-5 bg-white/60 hover:bg-white/90'
               }`}
             />
           ))}

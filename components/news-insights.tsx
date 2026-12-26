@@ -1,12 +1,16 @@
 'use client';
 
-import { useEffect, useState } from 'react';
-import { ArrowUpRight, ImageOff } from 'lucide-react';
+import { useEffect, useRef, useState } from 'react';
+import { ArrowUpRight, ImageOff, RefreshCw } from 'lucide-react';
 import Link from 'next/link';
-import { NEWS_MAX_STALE_MS, NEWS_REFRESH_MS, type MarketNews, type MarketArticle } from '@/lib/market-news-types';
+import { NEWS_MAX_STALE_MS, NEWS_REFRESH_MS, NEWS_RETRY_MS, type MarketNews, type MarketArticle } from '@/lib/market-news-types';
 
 const formatDate = (value: string) => new Intl.DateTimeFormat('en-NG', {
   day: 'numeric', month: 'short', year: 'numeric', timeZone: 'Africa/Lagos',
+}).format(new Date(value));
+
+const formatCheckTime = (value: string) => new Intl.DateTimeFormat('en-NG', {
+  day: 'numeric', month: 'short', year: 'numeric', hour: 'numeric', minute: '2-digit', timeZone: 'Africa/Lagos',
 }).format(new Date(value));
 
 function StoryImage({ article }: { article: MarketArticle }) {
@@ -28,23 +32,32 @@ function StoryImage({ article }: { article: MarketArticle }) {
 
 export default function NewsInsights() {
   const [news, setNews] = useState<MarketNews | null>(null);
+  const [refreshing, setRefreshing] = useState(false);
+  const refreshRef = useRef<() => void>(() => {});
 
   useEffect(() => {
     let controller: AbortController | null = null;
-    let lastAttempt = 0;
+    let nextRefreshAt = 0;
     let disposed = false;
     async function refresh() {
       if (controller || document.visibilityState === 'hidden') return;
-      lastAttempt = Date.now();
+      nextRefreshAt = Date.now() + NEWS_REFRESH_MS;
+      setRefreshing(true);
       const current = new AbortController();
       controller = current;
-      const timeout = window.setTimeout(() => current.abort(), 12_000);
+      const timeout = window.setTimeout(() => current.abort(), 15_000);
       try {
-        const response = await fetch('/api/news', { signal: current.signal });
+        const response = await fetch('/api/news', { cache: 'no-store', signal: current.signal });
         if (!response.ok) throw new Error('News temporarily unavailable');
         const result = await response.json() as MarketNews;
+        // Use the server's actual check time, not the browser request time.
+        // This avoids waiting another full five minutes for a near-expiry response.
+        nextRefreshAt = result.status === 'fresh' && result.checkedAt
+          ? Math.max(Date.now() + NEWS_RETRY_MS, Date.parse(result.checkedAt) + NEWS_REFRESH_MS + 1000)
+          : Date.now() + NEWS_RETRY_MS;
         if (!disposed) setNews(result);
       } catch {
+        nextRefreshAt = Date.now() + NEWS_RETRY_MS;
         if (!disposed) setNews(previous => previous?.checkedAt && previous.articles.length &&
           Date.now() - Date.parse(previous.checkedAt) <= NEWS_MAX_STALE_MS
           ? { ...previous, status: 'cached' }
@@ -52,19 +65,24 @@ export default function NewsInsights() {
       } finally {
         window.clearTimeout(timeout);
         controller = null;
+        if (!disposed) setRefreshing(false);
       }
     }
     const onVisible = () => {
-      if (document.visibilityState === 'visible' && Date.now() - lastAttempt >= NEWS_REFRESH_MS) void refresh();
+      if (document.visibilityState === 'visible' && Date.now() >= nextRefreshAt) void refresh();
     };
+    refreshRef.current = () => void refresh();
     void refresh();
-    const interval = window.setInterval(() => void refresh(), NEWS_REFRESH_MS);
+    const interval = window.setInterval(onVisible, NEWS_RETRY_MS);
     document.addEventListener('visibilitychange', onVisible);
+    window.addEventListener('focus', onVisible);
     return () => {
       disposed = true;
       controller?.abort();
       window.clearInterval(interval);
       document.removeEventListener('visibilitychange', onVisible);
+      window.removeEventListener('focus', onVisible);
+      refreshRef.current = () => {};
     };
   }, []);
 
@@ -74,6 +92,13 @@ export default function NewsInsights() {
         <p className="text-sm font-semibold uppercase tracking-widest text-accent">Latest from the market</p>
         <h2 id="market-news-title" className="mt-3 font-display text-4xl font-medium sm:text-5xl">News &amp; Insights</h2>
         <p className="mt-4 text-sm text-muted-foreground">Nigerian real estate, housing and mortgage headlines.</p>
+        <div className="mt-4 flex flex-wrap items-center justify-center gap-x-4 gap-y-2 text-xs text-muted-foreground">
+          {news?.checkedAt && <p role="status">Last successful check: <time dateTime={news.checkedAt}>{formatCheckTime(news.checkedAt)} WAT</time></p>}
+          <button type="button" onClick={() => refreshRef.current()} disabled={refreshing} aria-busy={refreshing} className="inline-flex items-center gap-2 rounded-sm border border-input bg-card px-3 py-2 font-medium text-primary hover:bg-brand-surface disabled:opacity-60">
+            <RefreshCw className={`h-4 w-4 ${refreshing ? 'motion-safe:animate-spin' : ''}`} aria-hidden="true" />
+            {refreshing ? 'Checking headlines…' : 'Refresh headlines'}
+          </button>
+        </div>
       </div>
       {!news ? (
         <>

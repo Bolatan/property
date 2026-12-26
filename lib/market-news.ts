@@ -1,6 +1,6 @@
 import { SaxesParser } from 'saxes';
 import { articlePreviewImage, embeddedStoryImage, storyImageUrl } from './market-news-images';
-import { NEWS_MAX_STALE_MS, NEWS_REFRESH_MS, type MarketArticle, type MarketNews } from './market-news-types';
+import { NEWS_MAX_STALE_MS, NEWS_REFRESH_MS, NEWS_RETRY_MS, type MarketArticle, type MarketNews } from './market-news-types';
 
 export type FeedSource = { name: string; url: string; hosts: readonly string[]; imageHosts?: readonly string[] };
 
@@ -10,13 +10,15 @@ export const MARKET_FEEDS: readonly FeedSource[] = [
   { name: 'The Punch', url: 'https://rss.punchng.com/v1/category/latest_news', hosts: ['punchng.com', 'www.punchng.com'], imageHosts: ['cdn.punchng.com'] },
   { name: 'Nairametrics', url: 'https://nairametrics.com/feed/', hosts: ['nairametrics.com', 'www.nairametrics.com'], imageHosts: ['cdn.nairametrics.com'] },
   { name: 'BusinessDay', url: 'https://businessday.ng/feed/', hosts: ['businessday.ng', 'www.businessday.ng'], imageHosts: ['cdn.businessday.ng'] },
+  { name: 'Nairametrics', url: 'https://nairametrics.com/category/real-estate-and-construction/feed/', hosts: ['nairametrics.com', 'www.nairametrics.com'], imageHosts: ['cdn.nairametrics.com'] },
   { name: 'Vanguard', url: 'https://www.vanguardngr.com/category/homes-property/feed/', hosts: ['www.vanguardngr.com', 'vanguardngr.com'], imageHosts: ['cdn.vanguardngr.com'] },
 ];
 
 const MAX_FEED_BYTES = 512_000;
 const MAX_AGE_MS = 14 * 24 * 60 * 60 * 1000;
-const TIMEOUT_MS = 4500;
-const TOPIC = /\b(?:real[\s-]+estate|housing|mortgages?|home[\s-]?ownership|property\s+(?:market|prices?|development|developers?|investment|sector|sales|rental|tax|rights|firms?|industry|regulation)|land\s+(?:titles?|ownership|allocation|registry|registration|acquisition)|tenancy|landlords?|tenants?|rental\s+(?:market|housing|prices?|costs?)|residential\s+(?:estate|development|property)|estate\s+developers?|building\s+permits?)\b/i;
+const TIMEOUT_MS = 6500;
+const MAX_FEED_REDIRECTS = 2;
+const TOPIC = /\b(?:real[\s-]+estate|housing|(?:buy(?:ing)?|sell(?:ing)?|rent(?:ing)?|furnish(?:ing)?|build(?:ing)?|affordable)\b.{0,60}\bapartments?|apartments?\s+(?:for sale|for rent|prices?|costs?|market|development)|homes?\s+(?:priced|prices?|sales|for sale|ownership)|mortgages?|home[\s-]?ownership|property\s+(?:market|prices?|development|developers?|investment|sector|sales|rental|tax|rights|firms?|industry|regulation)|land\s+(?:titles?|ownership|allocation|registry|registration|acquisition)|tenancy|landlords?|tenants?|rent(?:al)?\s+(?:market|housing|prices?|costs?|increases?)|residential\s+(?:estate|development|property)|estate\s+developers?|building\s+permits?)\b/i;
 const LOCAL = /\b(?:Nigeria(?:n|ns)?|Abia|Adamawa|Akwa Ibom|Anambra|Bauchi|Bayelsa|Benue|Borno|Cross River|Delta State|Ebonyi|Edo|Ekiti|Enugu|Gombe|Imo|Jigawa|Kaduna|Kano|Katsina|Kebbi|Kogi|Kwara|Lagos|Nasarawa|Niger State|Ogun|Ondo|Osun|Oyo|Plateau State|Rivers State|Sokoto|Taraba|Yobe|Zamfara|Abuja|FCT|Ibadan|Abeokuta|Lekki|Ikoyi|Ajah|Port Harcourt|Federal Housing Authority|Federal Mortgage Bank)\b/i;
 const FOREIGN = /\b(?:Egypt|Ghana|Kenya|South Africa|Morocco|Saudi Arabia|Makkah|Dubai|United Arab Emirates|London|United Kingdom|United States|Malaysia|Canada|Australia|China|India)\b/i;
 
@@ -138,10 +140,23 @@ export async function fetchMarketFeed(source: FeedSource, now: number, request: 
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), TIMEOUT_MS);
   try {
-    const response = await request(source.url, {
-      signal: controller.signal, cache: 'no-store', redirect: 'error',
-      headers: { Accept: 'application/rss+xml, application/xml, text/xml', 'User-Agent': 'OiK-Investment-NewsReader/1.0' },
-    });
+    const allowedHosts = new Set([new URL(source.url).hostname, ...source.hosts]);
+    let url = new URL(source.url);
+    let response: Response;
+    for (let redirects = 0; ; redirects++) {
+      if (url.protocol !== 'https:' || url.username || url.password || url.port || !allowedHosts.has(url.hostname)) {
+        throw new Error('Unapproved RSS redirect');
+      }
+      response = await request(url.toString(), {
+        signal: controller.signal, cache: 'no-store', redirect: 'manual',
+        headers: { Accept: 'application/rss+xml, application/xml, text/xml', 'User-Agent': 'OiK-Investment-NewsReader/1.0' },
+      });
+      if (![301, 302, 303, 307, 308].includes(response.status)) break;
+      const location = response.headers.get('location');
+      void response.body?.cancel().catch(() => {});
+      if (!location || redirects >= MAX_FEED_REDIRECTS) throw new Error('RSS redirect limit or missing location');
+      url = new URL(location, url);
+    }
     if (!response.ok || !response.body || Number(response.headers.get('content-length')) > MAX_FEED_BYTES) throw new Error('RSS unavailable');
     const reader = response.body.getReader();
     const decoder = new TextDecoder('utf-8', { fatal: true });
@@ -203,7 +218,7 @@ export async function enrichMarketArticles(articles: MarketArticle[], sources: r
   }));
 }
 
-// Single-flight cache per server instance; API also uses CDN caching.
+// Single-flight cache per server instance; the API and browser do not add another cache.
 // Never mark old cached articles as newly published or invent fallback news.
 export function createMarketNewsLoader(
   sources: readonly FeedSource[] = MARKET_FEEDS,
@@ -221,6 +236,8 @@ export function createMarketNewsLoader(
     if (pending) return pending;
     pending = (async () => {
       const outcomes = await Promise.allSettled(sources.map(source => readFeed(source, now)));
+      const failed = sources.filter((_, index) => outcomes[index].status === 'rejected');
+      if (failed.length) console.warn('Market news: RSS feeds unavailable', failed.map(source => source.url));
       const articles = selectMarketArticles(outcomes.flatMap(outcome => outcome.status === 'fulfilled' ? outcome.value : []));
       if (articles.length) {
         const enriched = await enrich(articles, sources).catch(() => articles);
@@ -231,7 +248,7 @@ export function createMarketNewsLoader(
         checked = lastGood && now - Date.parse(lastGood.checkedAt!) <= NEWS_MAX_STALE_MS
           ? { ...lastGood, status: 'cached' }
           : { articles: [], checkedAt: null, status: 'unavailable' };
-        nextAttempt = now + 60_000;
+        nextAttempt = now + NEWS_RETRY_MS;
       }
       return checked;
     })().finally(() => { pending = null; });

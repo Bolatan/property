@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { MARKET_FEEDS, parseMarketFeed, selectMarketArticles, fetchMarketFeed, fetchStoryPreview, createMarketNewsLoader } from '../lib/market-news.ts';
-import { NEWS_REFRESH_MS, NEWS_MAX_STALE_MS } from '../lib/market-news-types.ts';
+import { NEWS_REFRESH_MS, NEWS_MAX_STALE_MS, NEWS_RETRY_MS } from '../lib/market-news-types.ts';
 
 const now = Date.parse('2026-12-23T12:00:00Z');
 const source = MARKET_FEEDS[0];
@@ -45,10 +45,10 @@ test('deduplicates URLs and normalized headlines, selects newest three', () => {
   assert.deepEqual(selectMarketArticles(articles).map(a => a.url), [base + 'one', base + 'two', base + 'three']);
 });
 
-test('fetch validates status, byte limit, and uses fixed source and strict redirects', async () => {
+test('fetch validates status, byte limit, and uses fixed source and manual redirects', async () => {
   const result = await fetchMarketFeed(source, now, async (url, init) => {
     assert.equal(url, source.url);
-    assert.equal(init.redirect, 'error');
+    assert.equal(init.redirect, 'manual');
     assert.equal(init.cache, 'no-store');
     assert.ok(init.signal);
     return new Response(rss(item('Lagos housing scheme', 'news')));
@@ -133,4 +133,76 @@ test('loader enriches only three selected headlines and preserves results when e
   assert.equal((await loader()).articles[0].imageUrl, base + '0.jpg');
   const failure = createMarketNewsLoader([source], async () => inputs, () => now, async () => { throw Error('metadata unavailable'); });
   assert.equal((await failure()).articles.length, 3);
+});
+
+
+test('property-specific publisher feed recognises apartment and home pricing headlines without accepting unrelated news', () => {
+  const targeted = MARKET_FEEDS.find(feed => feed.url.includes('/real-estate-and-construction/feed/'));
+  assert.ok(targeted);
+  const url = 'https://nairametrics.com/';
+  const article = (title, slug) => item(title, slug, undefined, '', url + slug);
+  const matches = parseMarketFeed(rss(
+    article('How much it costs to furnish a 2-bedroom apartment in Lagos', 'furnish'),
+    article('Lagos has over 750 homes priced above $1 million in pipeline – Report', 'pricing'),
+    article('Lagos rent increases in 2026', 'rent'),
+    article('Lagos football news', 'sport'),
+    article('Police arrest suspects in Lagos apartment', 'crime'),
+    article('How much it costs to furnish an apartment in London', 'foreign')
+  ), targeted, now);
+  assert.deepEqual(matches.map(article => article.url), ['furnish', 'pricing', 'rent'].map(slug => url + slug));
+});
+
+test('RSS follows limited same-publisher HTTPS redirects and rejects unsafe destinations before fetching', async () => {
+  const requests = [];
+  const redirected = 'https://housingtvafrica.com/housing-news/feed/';
+  const articles = await fetchMarketFeed(source, now, async url => {
+    requests.push(url);
+    return requests.length === 1 ? new Response(null, { status: 301, headers: { location: redirected } }) : new Response(rss(item('Lagos housing', 'news')));
+  });
+  assert.deepEqual(requests, [source.url, redirected]);
+  assert.equal(articles.length, 1);
+  for (const location of ['https://evil.example/feed', 'http://housingtvafrica.com/feed', 'https://housingtvafrica.com:8080/feed', 'https://user@housingtvafrica.com/feed']) {
+    let calls = 0;
+    await assert.rejects(fetchMarketFeed(source, now, async () => {
+      calls++;
+      return new Response(null, { status: 302, headers: { location } });
+    }), /Unapproved RSS redirect/);
+    assert.equal(calls, 1);
+  }
+  let loops = 0;
+  await assert.rejects(fetchMarketFeed(source, now, async () => {
+    loops++;
+    return new Response(null, { status: 302, headers: { location: '/housing-news/feed/' } });
+  }), /RSS redirect limit/);
+  assert.equal(loops, 3);
+});
+
+test('newly published headlines replace older ones after cache expiry and failures retry in one minute', async () => {
+  let time = now, calls = 0, fail = false;
+  let xml = rss(item('Lagos housing first story', 'first'));
+  const loader = createMarketNewsLoader([source], async (_, timestamp) => {
+    calls++;
+    if (fail) throw Error('temporary publisher error');
+    return parseMarketFeed(xml, source, timestamp);
+  }, () => time, async articles => articles);
+  const first = await loader();
+  xml = rss(item('Lagos housing first story', 'first'), item('Lagos housing newer story', 'newer', new Date(now + 60000).toUTCString()));
+  time += NEWS_REFRESH_MS - 1;
+  assert.deepEqual(await loader(), first);
+  time++;
+  const second = await loader();
+  assert.equal(second.articles[0].url, base + 'newer');
+  assert.equal(second.articles[0].publishedAt, new Date(now + 60000).toISOString());
+  assert.equal(second.checkedAt, new Date(time).toISOString());
+  time += NEWS_REFRESH_MS;
+  fail = true;
+  assert.equal((await loader()).status, 'cached');
+  assert.equal(calls, 3);
+  fail = false;
+  time += NEWS_RETRY_MS - 1;
+  assert.equal((await loader()).status, 'cached');
+  assert.equal(calls, 3);
+  time++;
+  assert.equal((await loader()).status, 'fresh');
+  assert.equal(calls, 4);
 });

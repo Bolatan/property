@@ -61,7 +61,7 @@ export default async function Home() {
       <HeroVideoSlider />
 
       {/* Stats */}
-      <section className="border-b border-border bg-brand-surface text-brand-foreground">
+      <section className="oik-post-hero border-b border-border">
         <div className="mx-auto grid max-w-7xl grid-cols-2 gap-y-8 px-4 py-12 sm:px-6 lg:grid-cols-4 lg:px-8">
           {stats.map((s, i) => (
             <div key={s.label} className={`animate-fade-up reveal-delay-${i % 3 + 1} oik-stat flex flex-col items-start gap-3 px-4 sm:px-6 lg:px-8`}>
@@ -69,8 +69,8 @@ export default async function Home() {
                 <s.icon className="h-5 w-5" />
               </span>
               <div>
-                <p className="font-display text-3xl font-medium text-primary">{s.value}</p>
-                <p className="text-sm text-muted-foreground">{s.label}</p>
+                <p className="font-display text-3xl font-medium text-white">{s.value}</p>
+                <p className="text-sm text-lime-100">{s.label}</p>
               </div>
             </div>
           ))}

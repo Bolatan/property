@@ -28,7 +28,7 @@ test('brand has white cards and light green surfaces and controls', () => {
   assert.deepEqual(rgb(root,'card'), [1,1,1]);
   for (const token of ['brand-surface','brand','brand-hover']) {
     const [r,g,b] = rgb(root,token);
-    assert.ok(g > b && b > r && Math.min(r,g,b) > .5, token);
+    assert.ok(g > r && r > b && g > .65 && r > .4, token);
   }
   assert.doesNotMatch(css, /--gold:|oik-dark-surface/);
 });
@@ -45,8 +45,8 @@ test('shared text, links, actions, light surfaces and form outlines retain contr
     assert.ok(contrast(rgb(root,'ring'),rgb(root,surface)) >= 3, 'focus ring on ' + surface);
   }
 });
-test('large public and dashboard surfaces use light green, not dark styling', () => {
-  for (const path of ['app/page.tsx','components/hero-video-slider.tsx','components/home-sections.tsx','components/site-footer.tsx','app/properties/page.tsx','app/properties/properties-client.tsx','app/team/page.tsx','app/blog/page.tsx','app/oil-palm-investment/page.tsx','app/account/page.tsx','app/admin/page.tsx','app/business/page.tsx','components/property-detail.tsx']) {
+test('ordinary public and dashboard surfaces retain the lime and white theme', () => {
+  for (const path of ['app/page.tsx','components/home-sections.tsx','components/site-footer.tsx','app/properties/page.tsx','app/properties/properties-client.tsx','app/blog/page.tsx','app/oil-palm-investment/page.tsx','app/account/page.tsx','app/admin/page.tsx','app/business/page.tsx','components/property-detail.tsx']) {
     const source = read(path);
     assert.match(source, /bg-brand-surface/, path);
     assert.doesNotMatch(source, /oik-dark-surface|bg-black|from-black/, path);
@@ -57,4 +57,25 @@ test('large public and dashboard surfaces use light green, not dark styling', ()
   assert.match(read('components/ui/button.tsx'), /default: 'border border-primary bg-brand text-brand-foreground/);
   assert.match(read('components/property-search-autocomplete.tsx'), /bg-brand text-brand-foreground/);
   assert.doesNotMatch(read('components/property-card.tsx'), /bg-sky-|from-black|bg-foreground/);
+});
+
+test('image and video heroes use the shared transparent forest-green tint and dark-green next sections', () => {
+  assert.match(css, /rgb\(34 139 34 \/ \.45\)/);
+  assert.match(css, /rgb\(34 139 34 \/ \.25\)/);
+  assert.match(css, /\.oik-post-hero \{ background-color: #006400; color: #fff; \}/);
+  assert.ok(contrast([1,1,1], [0,100/255,0]) >= 4.5);
+  for (const path of ['components/hero-video-slider.tsx','app/team/page.tsx','app/oil-palm-investment/page.tsx']) {
+    const source = read(path);
+    assert.match(source, /oik-media-hero/);
+    assert.match(source, /oik-hero-overlay pointer-events-none absolute inset-0/);
+    assert.match(source, /oik-hero-copy/);
+    assert.doesNotMatch(source, /bg-brand-surface\/(?:90|95)|opacity-60|opacity-75/);
+  }
+  assert.match(read('app/page.tsx'), /<HeroVideoSlider \/>\s*\{\/\* Stats \*\/\}\s*<section className="oik-post-hero/);
+  for (const path of ['app/team/page.tsx','app/oil-palm-investment/page.tsx','app/blog/page.tsx']) {
+    const source = read(path);
+    assert.match(source, /<\/section>\s*<section className="oik-post-hero[^"]*"><div className="mx-auto/);
+    assert.match(source, /bg-card[^"]*text-card-foreground/);
+  }
+  assert.doesNotMatch(read('app/blog/page.tsx'), /oik-hero-overlay/);
 });
