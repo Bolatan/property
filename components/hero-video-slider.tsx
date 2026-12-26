@@ -149,12 +149,12 @@ export default function HeroVideoSlider() {
           </video>
         )}
       </div>
-      <div aria-hidden="true" className="oik-hero-overlay pointer-events-none absolute inset-0" />
+      <div aria-hidden="true" className="oik-hero-overlay oik-hero-overlay--landing pointer-events-none absolute inset-0" />
 
       <div className="relative mx-auto w-full max-w-7xl px-4 py-32 sm:px-6 lg:px-8">
         <div
           key={activeIndex}
-          className="oik-hero-copy max-w-2xl"
+          className="oik-hero-copy max-w-2xl lg:max-w-[50%]"
           aria-live={rotationPaused ? 'polite' : 'off'}
           aria-atomic="true"
         >
