@@ -1,4 +1,5 @@
 export const NEWS_REFRESH_MS = 5 * 60 * 1000;
+export const NEWS_RETRY_MS = 60 * 1000;
 export const NEWS_MAX_STALE_MS = 6 * 60 * 60 * 1000;
 
 export interface MarketArticle {
