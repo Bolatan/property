@@ -62,7 +62,9 @@ test('ordinary public and dashboard surfaces retain the lime and white theme', (
 test('all image and video heroes use the same dark green left overlay and a fully clear right half', () => {
   const overlay = css.match(/\.oik-hero-overlay\s*\{([^}]+)\}/)[1];
   assert.match(overlay, /linear-gradient\(to right,/);
-  assert.match(overlay, /rgb\(0 100 0 \/ \.75\) 0%/);
+  assert.match(overlay, /rgb\(0 100 0 \/ \.95\) 0%/);
+  assert.match(overlay, /rgb\(0 100 0 \/ \.9\) 30%/);
+  assert.match(overlay, /rgb\(0 100 0 \/ \.75\) 40%/);
   assert.match(overlay, /rgb\(0 100 0 \/ 0\) 50%,\s*transparent 100%/);
   assert.equal([...css.matchAll(/\.oik-hero-overlay\s*\{/g)].length, 1);
   assert.doesNotMatch(css, /oik-hero-overlay--landing/);

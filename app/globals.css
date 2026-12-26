@@ -130,12 +130,13 @@
   color: hsl(var(--primary-foreground));
 }
 /* Shared DarkGreen (#006400) tint for all image/video heroes.
-   Fade toward the midpoint, leaving the entire right half clear. */
+   Keep the text side strongly tinted, then fade to clear at the midpoint. */
 .oik-media-hero { background-color: #006400; color: #fff; }
 .oik-hero-overlay {
   background: linear-gradient(to right,
-    rgb(0 100 0 / .75) 0%,
-    rgb(0 100 0 / .65) 30%,
+    rgb(0 100 0 / .95) 0%,
+    rgb(0 100 0 / .9) 30%,
+    rgb(0 100 0 / .75) 40%,
     rgb(0 100 0 / 0) 50%,
     transparent 100%);
 }
