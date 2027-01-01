@@ -20,6 +20,10 @@ Provision the first administrator using `POST /api/auth/bootstrap-admin` with `A
 
 The `/team` page reads company staff from the `.v0-cms/team/` collection. The initial six profiles and local portraits are based on the official [OiK Investment Our Team](https://oikinvestment.com/) section, with the CEO first. Edit the CMS entries to add, change or remove staff (name, title, bio, optional photo, email, phone, LinkedIn and order). Upload portraits to `public/staff/` and set `photo: /staff/<file name>`. Separately, agents an administrator has marked verified (Admin dashboard, "Verify agent") appear under "Verified property agents", with existing public-contact permissions.
 
+## Services and frequently asked questions
+
+Both company-information pages are public, local Next.js routes: `/services` and `/frequently-asked-questions`. Their content lives in `lib/company-info.ts`, based on the official OiK company site's published service descriptions and FAQ topics. Update that file when services or policies change. Their shared About and footer links are maintained in `lib/company-navigation.ts`.
+
 ## CRM-connected website chat
 
 The published native Viber Edge chatbot remains the default. Its bot ID and native session handling are unchanged; embed startup is hardened as described below. For this mode, set `CRM_CHAT_PROVIDER=viber` (or omit it) and remove or disable `CRM_CHAT_ENABLED`. No Chat integration, webhook ID, encryption key or shared bridge secret is required. Configure the CRM Runtime API independently, and verify that it can read a test Viber transcript. See the CRM repository's `docs/botpress-chat.md`.
