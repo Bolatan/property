@@ -28,7 +28,7 @@ export default function FrequentlyAskedQuestionsPage() {
           <div className="mx-auto grid max-w-7xl gap-8 lg:grid-cols-[16rem_minmax(0,1fr)] lg:gap-12">
             <aside>
               <FaqTopicsEntrance>
-                <nav aria-label="FAQ categories" className="rounded-2xl border border-border bg-card p-5 text-card-foreground shadow-sm">
+                <nav aria-label="FAQ categories" className="rounded-2xl border border-border bg-card p-5 text-card-foreground shadow-xl shadow-black/30">
                     <h2 className="font-display text-lg font-semibold">Topics</h2>
                     <ul className="mt-3 space-y-1">
                       {COMPANY_FAQ_GROUPS.map(group => (
