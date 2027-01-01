@@ -1,3 +1,4 @@
+import { isPublicListing } from '@/lib/property-discovery';
 import { randomUUID } from 'crypto';
 import { NextRequest, NextResponse } from 'next/server';
 import { AuditEvents, Inquiries, Inspections, Properties, SiteContent, Users } from '@/lib/models';
@@ -19,7 +20,7 @@ export async function GET(request: NextRequest) {
   try {
     const [users, properties, inquiries, inspections, events] = await Promise.all([Users(), Properties(), Inquiries(), Inspections(), AuditEvents()]);
     const [userDocs, listingDocs, inquiryDocs, inspectionDocs, auditDocs] = await Promise.all([users.find({}, { projection: { id: 1, name: 1, email: 1, role: 1, verified: 1 } }).toArray(), properties.find({}).toArray(), inquiries.find({}).toArray(), inspections.find({}).toArray(), events.find({}).sort({ createdAt: -1 }).limit(50).toArray()]);
-    return NextResponse.json({ metrics: { users: userDocs.length, activeListings: listingDocs.filter((item) => item.status !== 'sold' && (!item.listingStatus || item.listingStatus === 'available')).length, totalListings: listingDocs.length, pendingListings: listingDocs.filter((item) => item.listingStatus === 'pending' || item.verificationStatus === 'pending').length, inquiries: inquiryDocs.length, inspections: inspectionDocs.length }, users: userDocs.map(({ id, name, email, role, verified }) => ({ id, name, email, role, verified })), listings: listingDocs, audit: auditDocs });
+    return NextResponse.json({ metrics: { users: userDocs.length, activeListings: listingDocs.filter(isPublicListing).length, totalListings: listingDocs.length, pendingListings: listingDocs.filter((item) => item.listingStatus === 'pending' || item.verificationStatus === 'pending').length, inquiries: inquiryDocs.length, inspections: inspectionDocs.length }, users: userDocs.map(({ id, name, email, role, verified }) => ({ id, name, email, role, verified })), listings: listingDocs, audit: auditDocs });
   } catch (error) { console.error('Admin dashboard load failed', error); return NextResponse.json({ error: 'Unable to load administration data.' }, { status: 500 }); }
 }
 export async function PATCH(request: NextRequest) {

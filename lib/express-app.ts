@@ -1,3 +1,5 @@
+import { isPublicListing } from './property-discovery';
+import { isRequestedOptionAvailable } from './property-variants';
 import express, { type Request, type Response } from 'express';
 import roleRoutes from './role-routes';
 import { syncInquiryToCrm } from './crm-lead-sync';
@@ -48,7 +50,7 @@ app.get('/api/properties', async (_req: Request, res: Response) => {
   try {
     await ensureSeededProperties();
     const docs = await (await Properties()).find().sort({ featured: -1 }).toArray();
-    res.json({ properties: docs.map((doc) => ({ ...doc, _id: doc._id.toHexString() })) });
+    res.json({ properties: docs.filter(isPublicListing).map((doc) => ({ ...doc, _id: doc._id.toHexString() })) });
   } catch (err) { console.error('GET /api/properties failed', err); res.status(500).json({ error: 'Unable to load properties right now.' }); }
 });
 app.post('/api/inquiries', async (req: Request, res: Response) => {
@@ -63,7 +65,7 @@ app.post('/api/inquiries', async (req: Request, res: Response) => {
       const { ObjectId } = await import('mongodb');
       property = await (await Properties()).findOne({ _id: new ObjectId(id) });
     }
-    if (id && !property) { res.status(404).json({error:'Property not found'}); return; }
+    if (id && (!property || !isPublicListing(property) || !isRequestedOptionAvailable(property, req.body?.optionNumber))) { res.status(404).json({error:'Property or selected option is no longer available'}); return; }
     const record = { name: name.trim().slice(0, 200), email: email.trim().slice(0, 320), phone: phone.trim().slice(0, 50), message: message.trim().slice(0, 4000), propertyId: id || null, propertyTitle: property?.title || 'General enquiry', createdAt: new Date().toISOString(), crmSyncPending: true };
     const inserted = await (await Inquiries()).insertOne(record);
     await syncInquiryToCrm(inserted.insertedId, record);

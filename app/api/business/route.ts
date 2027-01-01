@@ -14,7 +14,7 @@ export async function GET(request: NextRequest) {
   if (format && !['csv', 'pdf'].includes(format)) return NextResponse.json({ error: 'Unsupported report format.' }, { status: 400 });
   try {
     const [properties, enquiries, inspections] = await Promise.all([
-      (await Properties()).find({}, { projection: { title: 1, listingId: 1, type: 1, status: 1, listingStatus: 1, verificationStatus: 1, crmListingPending: 1 } }).toArray(),
+      (await Properties()).find({}, { projection: { title: 1, listingId: 1, type: 1, status: 1, listingStatus: 1, 'variants.availabilityStatus': 1, verificationStatus: 1, crmListingPending: 1 } }).toArray(),
       (await Inquiries()).find({}, { projection: { propertyId: 1, status: 1 } }).toArray(),
       (await Inspections()).find({}, { projection: { propertyId: 1, status: 1 } }).toArray(),
     ]);

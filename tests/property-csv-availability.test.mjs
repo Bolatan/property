@@ -4,9 +4,10 @@ import {readFileSync} from 'node:fs';
 import {ObjectId} from 'mongodb';
 import {parseCsv} from '../components/admin-property-csv-import.tsx';
 import {validateCsvProperty,csvNewProperty} from '../lib/property-csv-images.ts';
-import {csvUpdateFields,propertyIdentity} from '../lib/property-csv-duplicates.ts';
+import {csvUpdateFields,propertyIdentity,DEFAULT_CSV_IMPORT_MODE,planCsvRows,actionForRow} from '../lib/property-csv-duplicates.ts';
 import {isPublicListing} from '../lib/property-discovery.ts';
 import {propertyListingSnapshot} from '../lib/crm-property-sync.ts';
+import {availableOptionIndices,propertyOptionAvailability,isRequestedOptionAvailable,propertyPriceRange} from '../lib/property-variants.ts';
 import {canChangeAvailability} from '../lib/business-permissions.ts';
 
 const header='title,location,state,type,status,price,description';
@@ -67,23 +68,84 @@ test('binary not available preserves specific existing nonpublic statuses and de
  assert.equal(propertyIdentity(result.property),propertyIdentity(available.property));
 });
 
-test('availability is shared across all positional property options',()=>{
- const property=parse(',availabilityStatus,bedrooms',',not available,2+3',row.replace('1000000','1000000+2000000'));
+test('individual availability aligns by position and controls public visibility, options and CRM',()=>{
+ const property=parse(',availabilityStatus,bedrooms',',not available+AVAILABLE,2+3',row.replace('1000000','1000000+2000000'));
  const result=validate(property);
  assert.equal(result.error,undefined);
  assert.equal(result.property.variants.length,2);
- assert.equal(result.property.listingStatus,'withdrawn');
+ assert.equal(result.property.listingStatus,'available');
+ assert.equal(Object.hasOwn(result.property,'availabilityStatus'),false);
+ assert.deepEqual(result.property.variants.map(v=>v.availabilityStatus),['not available','available']);
+ assert.deepEqual(availableOptionIndices(result.property),[1]);
+ assert.equal(isPublicListing(result.property),true);
+ assert.equal(isRequestedOptionAvailable(result.property,1),false);
+ assert.equal(isRequestedOptionAvailable(result.property,2),true);
+ assert.equal(isRequestedOptionAvailable(result.property,3),false);
+ assert.equal(isRequestedOptionAvailable(result.property,'2'),false);
+ assert.equal(isRequestedOptionAvailable(result.property,undefined),true);
  const snapshot=propertyListingSnapshot({_id:new ObjectId(),...result.property});
- assert.equal(snapshot.variants.length,2);
- assert.equal(snapshot.listingStatus,'withdrawn');
- assert.throws(()=>parse(',availabilityStatus',',available+not available'),/shared by all options/);
- const malicious=validate({...property,variants:[{availabilityStatus:'available'},{availabilityStatus:'not available'}]});
- assert.match(malicious.error,/supported variable attributes/);
+ assert.deepEqual(snapshot.variants.map(v=>v.availabilityStatus),['not available','available']);
+ assert.equal(snapshot.listingStatus,'available');
+ assert.equal(snapshot.variantSyncVersion,2);
+ const available=availableOptionIndices(result.property).map(i=>result.property.variants[i]);
+ assert.equal(propertyPriceRange({...result.property,variants:available}).min,2000000);
+ const allUnavailable=check(',availabilityStatus',',not available+not available');
+ assert.equal(allUnavailable.property.listingStatus,'withdrawn');
+ assert.equal(isPublicListing(allUnavailable.property),false);
+ assert.equal(isPublicListing({...allUnavailable.property,listingStatus:'available'}),false);
+ assert.equal(propertyListingSnapshot({_id:new ObjectId(),...allUnavailable.property,listingStatus:'available'}).listingStatus,'withdrawn');
+ const withdrawn={...result.property,listingStatus:'suspended'};
+ assert.deepEqual(availableOptionIndices(withdrawn),[]);
+ assert.equal(propertyOptionAvailability(withdrawn,1),'not available');
+ assert.deepEqual(propertyListingSnapshot({_id:new ObjectId(),...withdrawn}).variants.map(v=>v.availabilityStatus),['not available','not available']);
 });
 
-test('downloadable CSV template includes availabilityStatus and a valid example',()=>{
+test('invalid or mismatched individual availability is rejected',()=>{
+ assert.throws(()=>parse(',availabilityStatus,bedrooms',',available+not available,2+3+4'),/same number/);
+ assert.throws(()=>parse(',availabilityStatus',',available+'),/non-blank/);
+ assert.match(check(',availabilityStatus',',available+unknown').error,/availability status/);
+ assert.match(check(',availabilityStatus,listingStatus',',available+not available,withdrawn').error,/conflict/);
+ assert.match(check(',availabilityStatus,listingStatus',',not available+not available,available').error,/conflict/);
+ assert.match(validate({...parse(),variants:[{availabilityStatus:'available'},{price:300}]}).error,/availability status/);
+ assert.match(validate({...parse(',availabilityStatus',',available'),variants:[{availabilityStatus:'available'},{availabilityStatus:'not available'}]}).error,/either shared/);
+});
+
+test('blank option availability is retained and scalar availability resets overrides on update',()=>{
+ const previous=check(',availabilityStatus,bedrooms',',not available+available,2+3').property;
+ const noAvailability=check(',bedrooms',',4+5');
+ const preserved=csvUpdateFields(noAvailability.property,noAvailability.supplied,previous.variants,previous.listingStatus);
+ assert.deepEqual(preserved.variants,[{bedrooms:4,availabilityStatus:'not available'},{bedrooms:5,availabilityStatus:'available'}]);
+ assert.equal(Object.hasOwn(preserved,'listingStatus'),false);
+ const mismatch=check(',bedrooms',',4+5+6');
+ assert.throws(()=>csvUpdateFields(mismatch.property,mismatch.supplied,previous.variants,previous.listingStatus),/count changed/);
+ for(const status of ['available','not available']){
+  const update=check(',availabilityStatus',','+status);
+  const patch=csvUpdateFields(update.property,update.supplied,previous.variants,previous.listingStatus);
+  assert.deepEqual(patch.variants,[{bedrooms:2},{bedrooms:3}]);
+  assert.deepEqual(availableOptionIndices({...previous,...patch}),status==='available'?[0,1]:[]);
+ }
+ const mixed=check(',availabilityStatus',',available+not available');
+ const patch=csvUpdateFields(mixed.property,mixed.supplied,previous.variants,previous.listingStatus);
+ assert.deepEqual(patch.variants,[{bedrooms:2,availabilityStatus:'available'},{bedrooms:3,availabilityStatus:'not available'}]);
+});
+
+test('downloadable CSV template includes individual availability and a valid example',()=>{
  const template=readFileSync(new URL('../public/property-import-template.csv',import.meta.url),'utf8');
  const [example]=parseCsv(template);
- assert.equal(example.property.availabilityStatus,'available');
+ assert.deepEqual(example.property.variants.map(v=>v.availabilityStatus),['available','not available']);
  assert.equal(validate(example.property).error,undefined);
+});
+
+test('update is the default, selection does not reset mode and preview uses the current mode',()=>{
+ assert.equal(DEFAULT_CSV_IMPORT_MODE,'update');
+ const result=check(',availabilityStatus',',available');
+ const [plan]=planCsvRows([{lineNumber:2,property:result.property,supplied:result.supplied,errors:[]}],[{...result.property,id:'existing'}]);
+ assert.equal(actionForRow(plan,DEFAULT_CSV_IMPORT_MODE),'update');
+ assert.equal(actionForRow(plan,'skip'),'skip');
+ const source=readFileSync(new URL('../components/admin-property-csv-import.tsx',import.meta.url),'utf8');
+ assert.match(source,/useState<ImportMode>\(DEFAULT_CSV_IMPORT_MODE\)/);
+ assert.doesNotMatch(source,/setMode\('skip'\)/);
+ assert.match(source,/await previewRows\(parsedRows, mode\)/);
+ assert.match(source,/await previewRows\(rows, nextMode\)/);
+ assert.match(source,/Import new and update existing \(default\)/);
 });

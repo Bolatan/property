@@ -40,8 +40,9 @@ export function filterPropertiesByCategory<T extends { type: StoredPropertyType 
   return category ? properties.filter(property => normalizePropertyType(property.type) === category) : properties;
 }
 
-/** Per-option attributes; listing identity, images and availability remain shared. */
-export type PropertyVariant = Partial<Pick<Property, 'price' | 'priceLabel' | 'bedrooms' | 'bqRooms' | 'bathrooms' | 'parkingSpaces' | 'areaSqm' | 'description'>>;
+/** Per-option attributes; listing identity, images and lifecycle remain shared. */
+export type OptionAvailability = 'available' | 'not available';
+export type PropertyVariant = Partial<Pick<Property, 'price' | 'priceLabel' | 'bedrooms' | 'bqRooms' | 'bathrooms' | 'parkingSpaces' | 'areaSqm' | 'description'>> & { availabilityStatus?: OptionAvailability };
 
 export interface Property {
   _id: string;

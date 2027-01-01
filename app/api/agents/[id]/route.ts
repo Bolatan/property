@@ -1,3 +1,4 @@
+import { isPublicListing } from '@/lib/property-discovery';
 import { NextRequest, NextResponse } from 'next/server';
 import { Properties, Users } from '@/lib/models';
 import { getAuthenticatedUser } from '@/lib/next-auth';
@@ -9,7 +10,7 @@ export async function GET(_request: NextRequest, { params }: { params: { id: str
     if (!user) return NextResponse.json({ error: 'Agent profile not found.' }, { status: 404 });
     const listings = await (await Properties()).find({ agentId: user.id }).toArray();
     const profile = { id: user.id, name: user.name, role: user.role, organization: user.organization, verified: user.verified === true, agentProfile: user.agentProfile, ...(user.agentProfile?.publicContact ? { email: user.email, phone: user.phone } : {}) };
-    return NextResponse.json({ profile, properties: listings.filter((p) => p.status !== 'sold' && (!p.listingStatus || p.listingStatus === 'available')).map((p) => ({ ...p, _id: String(p._id) })) });
+    return NextResponse.json({ profile, properties: listings.filter(isPublicListing).map((p) => ({ ...p, _id: String(p._id) })) });
   } catch (error) { console.error('Agent profile read failed', error); return NextResponse.json({ error: 'Unable to load agent profile.' }, { status: 500 }); }
 }
 export async function PATCH(request: NextRequest, { params }: { params: { id: string } }) {

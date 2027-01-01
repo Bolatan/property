@@ -3,7 +3,7 @@ import { ObjectId } from 'mongodb';
 import { randomUUID } from 'node:crypto';
 import { getMongoDb } from '@/lib/mongo';
 import { listingCreated, listingChanged } from '@/lib/crm-property-sync';
-import { actionForRow, csvUpdateFields, planCsvRows, type CsvRow, type ImportMode } from '@/lib/property-csv-duplicates';
+import { actionForRow, csvUpdateFields, planCsvRows, DEFAULT_CSV_IMPORT_MODE, type CsvRow, type ImportMode } from '@/lib/property-csv-duplicates';
 import { NextRequest, NextResponse } from 'next/server';
 import { AuditEvents, Properties } from '@/lib/models';
 import { validateCsvProperty, csvNewProperty, csvImageWarning, canPublishCsvUpdate } from '@/lib/property-csv-images';
@@ -91,7 +91,7 @@ export async function POST(request: NextRequest) {
   if (body.mode !== undefined && body.mode !== 'skip' && body.mode !== 'update') {
     return NextResponse.json({ error: 'Choose a valid import mode.' }, { status: 400 });
   }
-  const mode: ImportMode = body.mode === 'update' ? 'update' : 'skip';
+  const mode: ImportMode = body.mode === 'skip' ? 'skip' : DEFAULT_CSV_IMPORT_MODE;
   const rows = validateRows(body.rows);
   if (new Set(rows.map(row => row.lineNumber)).size !== rows.length) {
     return NextResponse.json({ error: 'CSV row numbers must be unique.' }, { status: 400 });

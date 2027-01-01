@@ -1,3 +1,5 @@
+import { isPublicListing } from '@/lib/property-discovery';
+import { isRequestedOptionAvailable } from '@/lib/property-variants';
 import { canManageBusiness, canManageEnquiry, isEnquiryAssignee } from '@/lib/business-permissions';
 import { ObjectId } from 'mongodb';
 import { NextRequest, NextResponse } from 'next/server';
@@ -19,7 +21,7 @@ export async function GET(request: NextRequest) {
   try {
     const properties = await Properties(); let property = await properties.findOne({ listingId: id });
     if (!property && ObjectId.isValid(id)) property = await properties.findOne({ _id: new ObjectId(id) });
-    if (!property || property.status === 'sold' || property.listingStatus && property.listingStatus !== 'available') return jsonError('Property not found or is no longer available.', 404);
+    if (!property || !isPublicListing(property)) return jsonError('Property not found or is no longer available.', 404);
     const partyId = property.agentId || property.ownerId; let responsibleParty: Record<string, unknown> | null = null;
     if (partyId) { const user = await (await Users()).findOne({ id: partyId }); if (user) responsibleParty = { name: user.name, role: user.role, verified: user.verified === true, ...(user.publicContact === true || user.agentProfile?.publicContact ? { email: user.email, phone: user.phone, whatsapp: user.whatsapp || user.phone } : {}) }; }
     return NextResponse.json({ property: { ...property, _id: property._id && typeof property._id === 'object' && 'toHexString' in property._id ? (property._id as ObjectId).toHexString() : id }, responsibleParty });
@@ -32,7 +34,7 @@ export async function POST(request: NextRequest) {
     if (typeof name !== 'string' || name.trim().length < 2 || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(normalizedEmail) || typeof phone !== 'string' || phone.trim().length < 7 || typeof message !== 'string' || message.trim().length < 5 || typeof propertyId !== 'string' || !propertyId.trim()) return jsonError('Enter your name, valid email and phone, and an enquiry message.', 400);
     const properties = await Properties(); let property = await properties.findOne({ listingId: propertyId });
     if (!property && ObjectId.isValid(propertyId)) property = await properties.findOne({ _id: new ObjectId(propertyId) });
-    if (!property || property.status === 'sold' || property.listingStatus && property.listingStatus !== 'available') return jsonError('This property is no longer available for enquiries.', 404);
+    if (!property || !isPublicListing(property) || !isRequestedOptionAvailable(property, body.optionNumber)) return jsonError('This property or selected option is no longer available for enquiries.', 404);
     const auth = await getAuthenticatedUser(request); const ownerId = property.agentId || property.ownerId || undefined;
     const inquiry = { name: name.trim().slice(0, 200), email: normalizedEmail.slice(0, 320), phone: phone.trim().slice(0, 50), message: message.trim().slice(0, 4000), propertyId, propertyTitle: property.title, ownerId, requesterId: auth?.user.id, createdAt: new Date().toISOString(), status: 'new' as const, crmSyncPending: true };
     const inserted = await (await Inquiries()).insertOne(inquiry);

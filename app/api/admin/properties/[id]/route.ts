@@ -44,7 +44,7 @@ export async function PATCH(request: NextRequest, { params }: { params: { id: st
     validation.property.listingId = property.listingId || params.id;
     if (!canChangeAvailability(result.auth!.user.role, property, validation.property.listingStatus)) return NextResponse.json({ error: 'Administrator approval is required to reactivate this listing.' }, { status: 403 });
     const { virtualTourUrl, verified, verificationStatus, ...fields } = validation.property;
-    for (const key of variantFields(property.variants)) delete fields[key];
+    for (const key of variantFields(property.variants)) if (key !== 'availabilityStatus') delete fields[key];
     const verification = canAdminister(result.auth!.user.role) ? { verified, verificationStatus } : {};
     const update = await properties.updateOne({_id:property._id, ...(!canAdminister(result.auth!.user.role) ? { listingStatus: property.listingStatus, verificationStatus: property.verificationStatus } : {})}, {
       $set: { ...fields, ...verification, ...(virtualTourUrl ? { virtualTourUrl } : {}), crmListingPending: true },
