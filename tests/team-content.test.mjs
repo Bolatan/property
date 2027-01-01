@@ -49,6 +49,14 @@ test('only Jennifer Efosa and Smart Doubra use the larger, still-contained portr
   assert.deepEqual(entries.filter(person => person.photoCompact).map(person => person.name).sort(), ['Jennifer Efosa', 'Smart Doubra']);
   assert.ok(entries.filter(person => !person.photoCompact).length === 4);
   const page = await readFile(new URL('../app/team/page.tsx', import.meta.url), 'utf8');
-  assert.match(page, /photoCompact: member.photoCompact, staffPortrait: true/);
+  assert.match(page, /photoCompact: member.photoCompact, photoLift: member.photoLift, staffPortrait: true/);
   assert.doesNotMatch(page, /photoCompact: agent/);
+});
+
+test('Jennifer and Smart have individual upward offsets, retaining their compact portrait scale', async () => {
+  const entries = (await cms.getEntries('team')).map(entry => entry.data);
+  assert.deepEqual(entries.filter(person => person.photoLift > 0).map(person => [person.name, person.photoLift]).sort(), [['Jennifer Efosa', 22], ['Smart Doubra', 16]]);
+  const page = await readFile(new URL('../app/team/page.tsx', import.meta.url), 'utf8');
+  assert.ok(page.includes('style={person.photoCompact && person.photoLift ? { bottom: `${person.photoLift}%` } : undefined}'));
+  assert.doesNotMatch(page, /photoLift: agent/);
 });
