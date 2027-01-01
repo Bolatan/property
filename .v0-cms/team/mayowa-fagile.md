@@ -1,5 +1,5 @@
 ---
-name: Mayowa Fagile
+name: Mayowa Fagite
 title: Operations Manager
 bio: "Oversees daily operations and coordinates business activities to support effective service delivery and the company’s objectives."
 photo: /staff/mayowa-fagile.jpg
