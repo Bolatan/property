@@ -101,8 +101,8 @@ test('FAQ Topics card has a pronounced shadow against the green background', () 
   assert.match(page, /<nav aria-label="FAQ categories" className="[^"]*shadow-xl shadow-black\/30"/);
 });
 
-test('FAQ Topics navigation arrows use a bold stroke', () => {
+test('FAQ Topics navigation arrows are larger with a bold stroke', () => {
   const page = read('app/frequently-asked-questions/page.tsx');
   const topics = page.slice(page.indexOf('<nav aria-label="FAQ categories"'), page.indexOf('</nav>'));
-  assert.match(topics, /<ArrowRight[^>]*strokeWidth=\{3\}/);
+  assert.match(topics, /<ArrowRight[^>]*strokeWidth=\{3\}[^>]*className="h-5 w-5 shrink-0 text-primary"/);
 });
