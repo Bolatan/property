@@ -66,3 +66,20 @@ test('new page heroes have a uniform deep-green translucent overlay', () => {
   const css = read('app/globals.css');
   assert.match(css, /\.oik-hero-overlay--uniform\s*\{\s*background-color:\s*hsl\(var\(--brand-deep\) \/ \.75\);\s*\}/);
 });
+
+test('FAQ Topics card bounces once on viewport entry and preserves sticky positioning and reduced motion', () => {
+  const page = read('app/frequently-asked-questions/page.tsx');
+  const entrance = read('components/faq-topics-entrance.tsx');
+  const css = read('app/globals.css');
+  assert.match(page, /<FaqTopicsEntrance>\s*<nav aria-label="FAQ categories"[\s\S]*?<\/nav>\s*<\/FaqTopicsEntrance>/);
+  assert.match(entrance, /IntersectionObserver/);
+  assert.match(entrance, /entry.isIntersecting/);
+  assert.match(entrance, /observer.disconnect\(\);\s*setEntered\(true\);/);
+  assert.match(entrance, /prefers-reduced-motion: reduce/);
+  assert.match(entrance, /className="lg:sticky lg:top-24"/);
+  assert.match(entrance, /entered \? 'faq-topics-bounce-in' : undefined/);
+  assert.match(css, /\.faq-topics-bounce-in\s*\{[^}]*animation: faq-topics-enter 900ms/);
+  assert.match(css, /@keyframes faq-topics-enter[\s\S]*?translateY\(-9px\)[\s\S]*?translateY\(3px\)[\s\S]*?100%[^}]*transform: none/);
+  assert.match(css, /@media \(prefers-reduced-motion: reduce\)[\s\S]*?\.faq-topics-bounce-in\s*\{ animation: none; \}/);
+  assert.match(css, /\.faq-topics-bounce-in:focus-within\s*\{ animation: none; \}/);
+});
