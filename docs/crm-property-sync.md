@@ -8,3 +8,8 @@ In website Administration → Property inventory select **Sync to CRM** to proce
 
 ## Property categories
 House (`house`), Plot (`plot`), Flat (`flat`) and Commercial (`commercial`) match CRM Unit Inventory asset types. Deploy the CRM receiver update first: it accepts both these canonical codes and old `land`/`apartment` codes. The website writes and sends canonical codes for new or updated listings. Existing documents are not rewritten by a migration; forms, filters and CSV matching treat the old codes as aliases. Existing listing IDs and CRM revisions are preserved; only normal edits advance revisions. Existing linked CRM unit records are not overwritten by listing synchronization.
+
+## Variable property options
+The sender includes a complete, ordered `variants` array in the signed snapshot (each entry has a one-based option number, price in kobo, price label, description, beds, baths, optional BQ/parking and optional area). Listing identity, media and availability stay shared. An empty array explicitly removes old options. The CRM acknowledges option-aware receipt with `variantSyncVersion: 1`; a legacy scalar-only receiver does not mark these deliveries as synced. Deploy the companion CRM change first.
+
+Previously synced variable properties are automatically queued for a one-time revision bump in the existing bounded retry job, so they do not require editing or re-importing. Use the existing **Sync to CRM** button after deployment to accelerate backfill. No new secrets, collections or cron jobs are required. Option numbers represent current CSV positions, not permanent stock identifiers. CRM Website Listings displays each option but does not create or alter CRM inventory units.
