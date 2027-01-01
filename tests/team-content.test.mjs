@@ -32,8 +32,12 @@ test('team portrait frames fit entire photographs without cropping or stretching
   assert.doesNotMatch(card, /object-cover/);
 });
 
-test('team portraits that were clipped in the downloaded thumbnails use the uncropped source versions', async () => {
+test('team portraits use the uncropped source framing and consistent white backgrounds', async () => {
   const entries = (await cms.getEntries('team')).map(entry => entry.data);
-  assert.equal(entries.find(person => person.name === 'Mayowa Fagite').photo, '/staff/mayowa-fagite-full.jpg');
+  assert.equal(entries.find(person => person.name === 'Mayowa Fagite').photo, '/staff/mayowa-fagite-full-white.jpg');
   assert.equal(entries.find(person => person.name === 'Omolabake Popoola').photo, '/staff/omolabake-popoola-full.jpg');
+  assert.equal(entries.find(person => person.name === 'Oluwaseyi Kudakin').photo, '/staff/seyi-kudakin-white.jpg');
+  assert.equal(entries.find(person => person.name === 'Jennifer Efosa').photo, '/staff/jennifer-efosa-white.jpg');
+  assert.equal(entries.find(person => person.name === 'Wisdom Munachisom').photo, '/staff/wisdom-munachisom-white.jpg');
+  assert.equal(entries.find(person => person.name === 'Smart Doubra').photo, '/staff/smart-doubra.jpg');
 });

@@ -2,7 +2,7 @@
 name: Jennifer Efosa
 title: Social Media Manager
 bio: "Manages digital content and social media engagement to build brand visibility and promote OiK’s real estate and agribusiness offerings."
-photo: /staff/jennifer-efosa.jpg
+photo: /staff/jennifer-efosa-white.jpg
 email: efosa_jennifer@oikinvestment.com
 placeholder: false
 order: 3
