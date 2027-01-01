@@ -18,7 +18,7 @@ Provision the first administrator using `POST /api/auth/bootstrap-admin` with `A
 
 ## Team page staff
 
-The `/team` page lists the people in `lib/staff.ts`. Edit that file to add, change or remove staff (name, title, bio, optional photo, email, phone and LinkedIn). To use a photo, upload the image to `public/staff/` and set `photo: '/staff/<file name>'`. The three sample profiles marked `placeholder: true` should be replaced with real people. Separately, agents an administrator has marked verified (Admin dashboard, "Verify agent") appear under "Verified property agents".
+The `/team` page reads company staff from the `.v0-cms/team/` collection. The initial six profiles and local portraits are based on the official [OiK Investment Our Team](https://oikinvestment.com/) section, with the CEO first. Edit the CMS entries to add, change or remove staff (name, title, bio, optional photo, email, phone, LinkedIn and order). Upload portraits to `public/staff/` and set `photo: /staff/<file name>`. Separately, agents an administrator has marked verified (Admin dashboard, "Verify agent") appear under "Verified property agents", with existing public-contact permissions.
 
 ## CRM-connected website chat
 
