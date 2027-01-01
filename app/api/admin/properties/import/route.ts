@@ -123,7 +123,7 @@ export async function POST(request: NextRequest) {
       if (!plan.row.property || (plan.duplicate !== 'none' && plan.duplicate !== 'existing')) return plan;
       const previous = existing.find(item => String(item._id) === plan.matchId);
       if (previous && mode === 'update') {
-        try { csvUpdateFields(plan.row.property, plan.row.supplied, previous.variants); }
+        try { csvUpdateFields(plan.row.property, plan.row.supplied, previous.variants, previous.listingStatus); }
         catch (error) {
           return { ...plan, row: { ...plan.row, property: null, errors: [error instanceof Error ? error.message : 'Invalid variable property update.'] } };
         }
@@ -160,7 +160,7 @@ export async function POST(request: NextRequest) {
           const id = new ObjectId(plan.matchId!);
           const previous = existing.find(item => String(item._id) === plan.matchId)!;
           // Guard against a listing changing identity or being removed after we matched it.
-          const fields = csvUpdateFields(property, row.supplied, previous.variants);
+          const fields = csvUpdateFields(property, row.supplied, previous.variants, previous.listingStatus);
           if (!canPublishCsvUpdate(previous, fields)) {
             summary.failed++;
             results.push({ ...base, imported: false, outcome: 'failed', errors: ['Add a real cover image before publishing this draft.'] });

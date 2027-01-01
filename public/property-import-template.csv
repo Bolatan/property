@@ -1,2 +1,2 @@
-title,location,state,lga,type,status,listingStatus,price,priceLabel,bedrooms,bqRooms,bathrooms,parkingSpaces,areaSqm,image,images,virtualTourUrl,description,featured
-"Sample 3 or 4 Bedroom Flats","Lekki Phase 1","Lagos","Eti-Osa",flat,for-sale,,85000000+95000000,,3+4,1,3+4,2,,,,,"Example variable listing only - replace the details; image and gallery URLs are optional.",false
+title,location,state,lga,type,status,availabilityStatus,listingStatus,price,priceLabel,bedrooms,bqRooms,bathrooms,parkingSpaces,areaSqm,image,images,virtualTourUrl,description,featured
+"Sample 3 or 4 Bedroom Flats","Lekki Phase 1","Lagos","Eti-Osa",flat,for-sale,available,,85000000+95000000,,3+4,1,3+4,2,,,,,"Example variable listing only - replace the details; image and gallery URLs are optional.",false

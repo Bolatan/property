@@ -15,7 +15,27 @@ export function validateCsvProperty(input: Record<string, unknown>) {
   if (values.image === null || values.image === undefined || (typeof values.image === 'string' && !values.image.trim())) delete values.image;
   // A blank or omitted area is not an update and is not stored as zero.
   if (values.areaSqm === null || values.areaSqm === undefined || (typeof values.areaSqm === 'string' && !values.areaSqm.trim())) delete values.areaSqm;
+  // The binary CSV column is a shorthand for the existing listing lifecycle.
+  // Never store it as a second, potentially conflicting availability field.
+  const rawAvailability = values.availabilityStatus;
+  delete values.availabilityStatus;
+  if (values.listingStatus == null || (typeof values.listingStatus === 'string' && !values.listingStatus.trim())) delete values.listingStatus;
+  const hasAvailability = rawAvailability != null && !(typeof rawAvailability === 'string' && !rawAvailability.trim());
+  const explicitListingStatus = Object.hasOwn(values, 'listingStatus');
+  if (hasAvailability) {
+    const availability = typeof rawAvailability === 'string' ? rawAvailability.trim().toLowerCase().replace(/\s+/g, ' ') : undefined;
+    if (availability !== 'available' && availability !== 'not available') {
+      return { supplied: [], error: 'Availability status must be available or not available.' };
+    }
+    if (explicitListingStatus && (values.listingStatus === 'available') !== (availability === 'available')) {
+      return { supplied: [], error: 'Availability status and listingStatus conflict. Use matching values or leave listingStatus blank.' };
+    }
+    if (!explicitListingStatus) values.listingStatus = availability === 'available' ? 'available' : 'withdrawn';
+  }
   const supplied = Object.keys(values).filter(key => values[key] !== undefined && values[key] !== null && values[key] !== '');
+  // This marker is used only in the update planner: a binary "not available"
+  // must not erase a more specific existing nonpublic lifecycle status.
+  if (hasAvailability && !explicitListingStatus) supplied.push('availabilityStatus');
   const validation = validateAdminProperty({ listingStatus: 'available', featured: false, ...values }, { allowMissingImage: true });
   if (!validation.property || variants === undefined) return { supplied, ...validation };
   if (!Array.isArray(variants) || variants.length < 2 || variants.length > MAX_PROPERTY_VARIANTS) {

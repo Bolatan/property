@@ -14,3 +14,6 @@ Run the duplicate planning and update-field tests with `npm run test:csv-import`
 
 ### Property categories
 The `type` column accepts `house`, `plot`, `flat` and `commercial` (case insensitive). Existing CSVs using `land` or `apartment` remain valid and map to `plot` and `flat`. The duplicate check treats old and new values as identical; the default skip mode and explicit update mode are unchanged.
+
+### Availability status
+The optional `availabilityStatus` column (also accepts the header `Availability Status` or `availability_status`) accepts only `available` and `not available`, case-insensitively. It applies to the whole listing and all variable options. Available maps to the existing `available` listing status; not available maps to `withdrawn` and hides the listing from the public catalogue without deleting it. Existing nonpublic workflow statuses such as sold, rented, suspended, pending or draft are preserved on binary not-available updates. Use the existing `listingStatus` column for a deliberate detailed status change; it must agree with the binary value if both columns are filled. Omit or leave the column blank for the existing defaults (new properties available; existing properties unchanged). Existing availability and verification controls still apply. The existing CRM sync sends the resulting listing status; no new database field is required.

@@ -50,8 +50,13 @@ export function planCsvRows(rows: CsvRow[], existing: ExistingIdentity[]) {
 // Only CSV-editable, explicitly supplied fields may be overwritten.
 // IDs, verification, ownership, uploaded media and other metadata are never copied.
 const editable = ['title', 'location', 'state', 'lga', 'type', 'status', 'price', 'priceLabel', 'bedrooms', 'bqRooms', 'bathrooms', 'parkingSpaces', 'areaSqm', 'image', 'images', 'virtualTourUrl', 'description', 'featured', 'listingStatus'] as const;
-export function csvUpdateFields(property: PropertyDoc, supplied: string[], previousVariants?: PropertyVariant[]): Partial<PropertyDoc> {
+export function csvUpdateFields(property: PropertyDoc, supplied: string[], previousVariants?: PropertyVariant[], previousListingStatus?: PropertyDoc['listingStatus']): Partial<PropertyDoc> {
   const fields = Object.fromEntries(editable.filter(key => supplied.includes(key) && property[key] !== undefined).map(key => [key, property[key]])) as Partial<PropertyDoc>;
+  if (supplied.includes('availabilityStatus') && fields.listingStatus === 'withdrawn' && previousListingStatus && previousListingStatus !== 'available') {
+    // Preserve existing draft, pending, sold, rented, suspended or withdrawn
+    // statuses when the CSV merely confirms the listing is not available.
+    delete fields.listingStatus;
+  }
   if (previousVariants?.length || supplied.includes('variants')) fields.variants = mergeCsvVariants(previousVariants, property.variants, supplied);
   return fields;
 }
