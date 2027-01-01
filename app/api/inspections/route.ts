@@ -1,3 +1,5 @@
+import { isPublicListing } from '@/lib/property-discovery';
+import { isRequestedOptionAvailable } from '@/lib/property-variants';
 import { canManageInspection } from '@/lib/business-permissions';
 import { randomUUID } from 'crypto';
 import { NextRequest, NextResponse } from 'next/server';
@@ -32,8 +34,8 @@ export async function POST(request: NextRequest) {
       const { ObjectId } = await import('mongodb');
       property = await properties.findOne({ _id: new ObjectId(propertyId) });
     }
-    if (!property || property.status === 'sold' || property.listingStatus && property.listingStatus !== 'available') {
-      return NextResponse.json({ error: 'This property is not available for inspection requests.' }, { status: 404 });
+    if (!property || !isPublicListing(property) || !isRequestedOptionAvailable(property, body.optionNumber)) {
+      return NextResponse.json({ error: 'This property or selected option is not available for inspection requests.' }, { status: 404 });
     }
 
     const auth = await getAuthenticatedUser(request);

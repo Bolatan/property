@@ -1,3 +1,4 @@
+import { isPublicListing } from '@/lib/property-discovery';
 import { NextRequest, NextResponse } from 'next/server';
 import { Properties, Users } from '@/lib/models';
 import { getAuthenticatedUser } from '@/lib/next-auth';
@@ -10,7 +11,7 @@ export async function GET(request: NextRequest) {
   try {
     const ids = auth.user.savedPropertyIds || [];
     const all = await (await Properties()).find({}).toArray();
-    const properties = all.filter((property) => ids.includes(property.listingId || String(property._id)) && property.status !== 'sold' && (!property.listingStatus || property.listingStatus === 'available'));
+    const properties = all.filter((property) => ids.includes(property.listingId || String(property._id)) && isPublicListing(property));
     return NextResponse.json({ properties, savedPropertyIds: ids });
   } catch (error) {
     console.error('Favorites load failed', error);

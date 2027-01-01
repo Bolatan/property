@@ -1,3 +1,4 @@
+import { isPublicListing } from '@/lib/property-discovery';
 import { GridFSBucket, ObjectId } from 'mongodb';
 import { NextRequest, NextResponse } from 'next/server';
 import { Readable } from 'node:stream';
@@ -21,7 +22,7 @@ export async function GET(request: NextRequest, { params }: { params: { id: stri
 
     const auth = await getAuthenticatedUser(request);
     const isAdmin = auth?.user.role === 'admin';
-    if (!isAdmin && (property.status === 'sold' || (property.listingStatus && property.listingStatus !== 'available'))) {
+    if (!isAdmin && !isPublicListing(property)) {
       return NextResponse.json({ error: 'Media not found.' }, { status: 404 });
     }
     const media = property.media?.find((item) => item.id === params.mediaId);

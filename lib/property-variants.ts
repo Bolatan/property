@@ -1,7 +1,7 @@
-import { formatNaira, type Property, type PropertyVariant } from './property-types';
+import { formatNaira, type Property, type PropertyVariant, type OptionAvailability } from './property-types';
 
-// Listing identity, availability and gallery remain shared; these attributes may vary.
-export const PROPERTY_VARIANT_FIELDS = ['price', 'priceLabel', 'bedrooms', 'bqRooms', 'bathrooms', 'parkingSpaces', 'areaSqm', 'description'] as const;
+// Listing identity, listing lifecycle and gallery remain shared; these attributes may vary.
+export const PROPERTY_VARIANT_FIELDS = ['price', 'priceLabel', 'bedrooms', 'bqRooms', 'bathrooms', 'parkingSpaces', 'areaSqm', 'description', 'availabilityStatus'] as const;
 export type PropertyVariantField = typeof PROPERTY_VARIANT_FIELDS[number];
 export const MAX_PROPERTY_VARIANTS = 20;
 export const isVariantField = (field: string): field is PropertyVariantField => (PROPERTY_VARIANT_FIELDS as readonly string[]).includes(field);
@@ -13,6 +13,28 @@ export function variantFields(variants?: PropertyVariant[]): PropertyVariantFiel
 export function selectPropertyVariant<T extends Pick<Property, 'variants'>>(property: T, index: number): T {
   const variant = property.variants?.[index];
   return variant ? { ...property, ...variant } : property;
+}
+
+export function normalizeOptionAvailability(value: unknown): OptionAvailability | undefined {
+  const normalized = typeof value === 'string' ? value.trim().toLowerCase().replace(/\s+/g, ' ') : undefined;
+  return normalized === 'available' || normalized === 'not available' ? normalized : undefined;
+}
+
+type ListingAvailability = Pick<Property, 'status' | 'listingStatus' | 'variants'>;
+export function propertyOptionAvailability(property: ListingAvailability, index: number): OptionAvailability {
+  if (property.status === 'sold' || (property.listingStatus && property.listingStatus !== 'available')) return 'not available';
+  return property.variants?.[index]?.availabilityStatus === 'not available' ? 'not available' : 'available';
+}
+
+export function availableOptionIndices(property: ListingAvailability): number[] {
+  return (property.variants || []).flatMap((_, index) => propertyOptionAvailability(property, index) === 'available' ? [index] : []);
+}
+
+export function isRequestedOptionAvailable(property: ListingAvailability, optionNumber: unknown): boolean {
+  // Legacy clients may still submit a general listing enquiry.
+  if (optionNumber === undefined) return true;
+  return typeof optionNumber === 'number' && Number.isInteger(optionNumber) && optionNumber >= 1 &&
+    optionNumber <= (property.variants?.length || 0) && propertyOptionAvailability(property, optionNumber - 1) === 'available';
 }
 
 export function propertyPriceRange(property: Pick<Property, 'price' | 'variants'>) {

@@ -1,3 +1,4 @@
+import { isPublicListing } from '@/lib/property-discovery';
 import { NextRequest, NextResponse } from 'next/server';
 import { Inquiries, Inspections, Properties, Users } from '@/lib/models';
 import { getAuthenticatedUser } from '@/lib/next-auth';
@@ -11,7 +12,7 @@ export async function GET(request: NextRequest) {
     const role = auth.user.role;
     if (role === 'admin' || role === 'business') {
       const [listingDocs, leadDocs, inspectionDocs, userCount] = await Promise.all([properties.find({}).toArray(), inquiries.find({}).sort({ createdAt: -1 }).toArray(), inspections.find({}).sort({ createdAt: -1 }).toArray(), users.countDocuments({})]);
-      const available = listingDocs.filter((item) => item.status !== 'sold' && (!item.listingStatus || item.listingStatus === 'available'));
+      const available = listingDocs.filter(isPublicListing);
       return NextResponse.json({ role, metrics: { users: userCount, activeListings: available.length, totalLeads: leadDocs.length, inspectionRequests: inspectionDocs.length, pendingListings: listingDocs.filter((item) => item.listingStatus === 'pending' || item.verificationStatus === 'pending').length }, inquiries: leadDocs.slice(0, 5), inspections: inspectionDocs.slice(0, 5) });
     }
     const allInquiries = await inquiries.find({}).toArray();

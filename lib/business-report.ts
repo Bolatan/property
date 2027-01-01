@@ -1,12 +1,13 @@
 import { normalizePropertyType, PROPERTY_CATEGORIES, type Property } from './property-types';
+import { isPublicListing } from './property-discovery';
 import type { Inquiry, Inspection } from './property-types';
 
-type Listing = Pick<Property, 'title' | 'listingId' | 'type' | 'status' | 'listingStatus' | 'verificationStatus'> & { id: string; crmListingPending?: boolean };
+type Listing = Pick<Property, 'title' | 'listingId' | 'type' | 'status' | 'listingStatus' | 'verificationStatus' | 'variants'> & { id: string; crmListingPending?: boolean };
 type Lead = Pick<Inquiry, 'propertyId' | 'status'>;
 type Visit = Pick<Inspection, 'propertyId' | 'status'>;
 
 export function buildBusinessReport(listings: Listing[], enquiries: Lead[], inspections: Visit[]) {
-  const available = (p: Listing) => p.status !== 'sold' && (!p.listingStatus || p.listingStatus === 'available');
+  const available = isPublicListing;
   const converted = enquiries.filter(row => row.status === 'converted').length;
   const index = new Map<string, { enquiries: number; converted: number; inspections: number }>();
   for (const p of listings) {

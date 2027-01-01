@@ -7,6 +7,7 @@ export type ExistingIdentity = Identity & { id: string };
 export type CsvRow = { lineNumber: number; property: PropertyDoc | null; errors: string[]; supplied: string[]; expectedMatchId?: string };
 export type DuplicateKind = 'none' | 'existing' | 'ambiguous' | 'file';
 export type ImportMode = 'skip' | 'update';
+export const DEFAULT_CSV_IMPORT_MODE: ImportMode = 'update';
 
 export function propertyIdentity(property: Identity): string {
   return JSON.stringify([property.title, property.location, property.state, normalizePropertyType(property.type) ?? property.type, property.status]
@@ -52,7 +53,7 @@ export function planCsvRows(rows: CsvRow[], existing: ExistingIdentity[]) {
 const editable = ['title', 'location', 'state', 'lga', 'type', 'status', 'price', 'priceLabel', 'bedrooms', 'bqRooms', 'bathrooms', 'parkingSpaces', 'areaSqm', 'image', 'images', 'virtualTourUrl', 'description', 'featured', 'listingStatus'] as const;
 export function csvUpdateFields(property: PropertyDoc, supplied: string[], previousVariants?: PropertyVariant[], previousListingStatus?: PropertyDoc['listingStatus']): Partial<PropertyDoc> {
   const fields = Object.fromEntries(editable.filter(key => supplied.includes(key) && property[key] !== undefined).map(key => [key, property[key]])) as Partial<PropertyDoc>;
-  if (supplied.includes('availabilityStatus') && fields.listingStatus === 'withdrawn' && previousListingStatus && previousListingStatus !== 'available') {
+  if (supplied.includes('binaryAvailability') && fields.listingStatus === 'withdrawn' && previousListingStatus && previousListingStatus !== 'available') {
     // Preserve existing draft, pending, sold, rented, suspended or withdrawn
     // statuses when the CSV merely confirms the listing is not available.
     delete fields.listingStatus;

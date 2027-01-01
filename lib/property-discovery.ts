@@ -1,9 +1,10 @@
 import { PROPERTY_CATEGORIES, normalizePropertyType, propertyCategoryLabel, type Property, type PropertyCategory } from './property-types';
 
+import { availableOptionIndices } from './property-variants';
 import { canonicalState, canonicalLga, listingLga } from './nigeria-lgas';
 
 type LocationFields = Pick<Property, 'location' | 'state' | 'lga'>;
-type AvailabilityFields = Pick<Property, 'status' | 'listingStatus'>;
+type AvailabilityFields = Pick<Property, 'status' | 'listingStatus' | 'variants'>;
 export type LocationListing = LocationFields & AvailabilityFields & Pick<Property, 'type'>;
 type SearchListing = LocationListing & Pick<Property, 'title' | 'description'>;
 export type LocationOption = { value: string; label: string; kind: 'state' | 'area' };
@@ -17,7 +18,7 @@ const areaKey = (location: string, state: string) => 'area:' + JSON.stringify([n
 
 // Preserve the existing public catalogue visibility rule in both consumers.
 export function isPublicListing(row: AvailabilityFields): boolean {
-  return row.status !== 'sold' && (!row.listingStatus || row.listingStatus === 'available');
+  return row.status !== 'sold' && (!row.listingStatus || row.listingStatus === 'available') && (!row.variants?.length || availableOptionIndices(row).length > 0);
 }
 
 function optionsFor(row: LocationFields): LocationOption[] {

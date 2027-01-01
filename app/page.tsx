@@ -1,3 +1,4 @@
+import { isPublicListing } from '@/lib/property-discovery';
 import Link from 'next/link';
 import {
   ArrowRight,
@@ -53,7 +54,7 @@ export default async function Home() {
     ...(doc as unknown as Omit<Property, '_id'>),
     _id: doc._id.toHexString(),
   }));
-  const featured = properties.filter((property) => property.featured).slice(0, 6);
+  const featured = properties.filter((property) => property.featured && isPublicListing(property)).slice(0, 6);
 
   return (
     <div className="oik-home min-h-screen">

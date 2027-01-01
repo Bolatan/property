@@ -10,7 +10,7 @@ test('normalizes case and whitespace without matching by price', () => {
   assert.notEqual(propertyIdentity(property), propertyIdentity({ ...property, state: 'Ogun' }));
   assert.notEqual(propertyIdentity(property), propertyIdentity({ ...property, status: 'lease' }));
 });
-test('new rows add; matching rows skip by default or update explicitly', () => {
+test('new rows add; matching rows skip or update according to the selected mode', () => {
   const [match, fresh] = planCsvRows([row(2), row(3, {property: {...property, title:'Other'}})], [existing]);
   assert.equal(match.duplicate, 'existing');
   assert.equal(actionForRow(match,'skip'), 'skip');

@@ -2,7 +2,7 @@ import { validateAdminProperty } from './admin-properties';
 import { PROPERTY_CSV_PLACEHOLDER, PROPERTY_UPLOAD_PLACEHOLDER, isPropertyPlaceholder } from './property-upload-placeholder';
 import type { PropertyDoc } from './models';
 import type { PropertyVariant } from './property-types';
-import { isVariantField, MAX_PROPERTY_VARIANTS } from './property-variants';
+import { isVariantField, MAX_PROPERTY_VARIANTS, normalizeOptionAvailability } from './property-variants';
 
 export function validateCsvProperty(input: Record<string, unknown>) {
   const values = { ...input };
@@ -20,22 +20,28 @@ export function validateCsvProperty(input: Record<string, unknown>) {
   const rawAvailability = values.availabilityStatus;
   delete values.availabilityStatus;
   if (values.listingStatus == null || (typeof values.listingStatus === 'string' && !values.listingStatus.trim())) delete values.listingStatus;
-  const hasAvailability = rawAvailability != null && !(typeof rawAvailability === 'string' && !rawAvailability.trim());
+  const scalarSupplied = rawAvailability != null && !(typeof rawAvailability === 'string' && !rawAvailability.trim());
+  const optionSupplied = Array.isArray(variants) && variants.some(option => option && typeof option === 'object' && Object.hasOwn(option, 'availabilityStatus'));
   const explicitListingStatus = Object.hasOwn(values, 'listingStatus');
-  if (hasAvailability) {
-    const availability = typeof rawAvailability === 'string' ? rawAvailability.trim().toLowerCase().replace(/\s+/g, ' ') : undefined;
-    if (availability !== 'available' && availability !== 'not available') {
-      return { supplied: [], error: 'Availability status must be available or not available.' };
-    }
+  let availability = scalarSupplied ? normalizeOptionAvailability(rawAvailability) : undefined;
+  if (scalarSupplied && !availability) return { supplied: [], error: 'Availability status must be available or not available.' };
+  if (optionSupplied) {
+    if (scalarSupplied) return { supplied: [], error: 'Supply either shared availability or individual option availability, not both.' };
+    const statuses = (variants as Record<string, unknown>[]).map(option => normalizeOptionAvailability(option?.availabilityStatus));
+    if (statuses.some(status => !status)) return { supplied: [], error: 'Every option availability status must be available or not available.' };
+    availability = statuses.includes('available') ? 'available' : 'not available';
+  }
+  if (availability) {
     if (explicitListingStatus && (values.listingStatus === 'available') !== (availability === 'available')) {
       return { supplied: [], error: 'Availability status and listingStatus conflict. Use matching values or leave listingStatus blank.' };
     }
     if (!explicitListingStatus) values.listingStatus = availability === 'available' ? 'available' : 'withdrawn';
   }
   const supplied = Object.keys(values).filter(key => values[key] !== undefined && values[key] !== null && values[key] !== '');
-  // This marker is used only in the update planner: a binary "not available"
-  // must not erase a more specific existing nonpublic lifecycle status.
-  if (hasAvailability && !explicitListingStatus) supplied.push('availabilityStatus');
+  // This field marker replaces old individual availability on scalar updates.
+  if (availability) supplied.push('availabilityStatus');
+  // Preserve a specific nonpublic lifecycle on binary not-available updates.
+  if (availability && !explicitListingStatus) supplied.push('binaryAvailability');
   const validation = validateAdminProperty({ listingStatus: 'available', featured: false, ...values }, { allowMissingImage: true });
   if (!validation.property || variants === undefined) return { supplied, ...validation };
   if (!Array.isArray(variants) || variants.length < 2 || variants.length > MAX_PROPERTY_VARIANTS) {
@@ -54,9 +60,10 @@ export function validateCsvProperty(input: Record<string, unknown>) {
     keys = optionKeys;
     const result = validateAdminProperty({ listingStatus: 'available', featured: false, ...values, ...option }, { allowMissingImage: true });
     if (!result.property) return { supplied, error: `Option ${index + 1}: ${result.error}` };
-    normalized.push(Object.fromEntries(optionKeys.map(key => [key, result.property![key as keyof PropertyDoc]])) as PropertyVariant);
+    normalized.push(Object.fromEntries(optionKeys.map(key => [key, key === 'availabilityStatus' ? normalizeOptionAvailability(option[key]) : result.property![key as keyof PropertyDoc]])) as PropertyVariant);
   }
-  return { supplied: Array.from(new Set([...supplied, ...keys!, 'variants'])), property: { ...validation.property, ...normalized[0], variants: normalized } };
+  const { availabilityStatus: _optionAvailability, ...firstAttributes } = normalized[0];
+  return { supplied: Array.from(new Set([...supplied, ...keys!, 'variants'])), property: { ...validation.property, ...firstAttributes, variants: normalized } };
 }
 
 export function csvNewProperty(property: PropertyDoc, supplied: string[]): PropertyDoc {

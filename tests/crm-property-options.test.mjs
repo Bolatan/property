@@ -14,8 +14,8 @@ test('CSV options are individually serialized with currency, inherited values an
   assert.equal(snapshot.priceMinor, 4500000000);
   assert.equal(snapshot.listingId, listing.listingId);
   assert.deepEqual(snapshot.variants, [
-    {optionNumber:1,priceMinor:4500000000,bedrooms:2,bqRooms:0,bathrooms:2,parkingSpaces:2,description:'Two bed'},
-    {optionNumber:2,priceMinor:6500000000,bedrooms:3,bqRooms:1,bathrooms:3,parkingSpaces:2,description:'Three bed'},
+    {optionNumber:1,priceMinor:4500000000,bedrooms:2,bqRooms:0,bathrooms:2,parkingSpaces:2,description:'Two bed',availabilityStatus:'available'},
+    {optionNumber:2,priceMinor:6500000000,bedrooms:3,bqRooms:1,bathrooms:3,parkingSpaces:2,description:'Three bed',availabilityStatus:'available'},
   ]);
   assert.equal(snapshot.currency,'NGN');
   assert.equal(snapshot.images.length,2);
@@ -38,6 +38,7 @@ test('single listings and removal of all options serialize an explicit empty arr
 
 test('legacy receiver acknowledgements never mark previously variable listings as synced', () => {
   assert.equal(crmListingAcknowledged({ok:true},true),false);
+  assert.equal(crmListingAcknowledged({ok:true,variantSyncVersion:1},true),false);
   assert.equal(crmListingAcknowledged({ok:true,variantSyncVersion:PROPERTY_VARIANT_SYNC_VERSION},true),true);
   assert.equal(crmListingAcknowledged({ok:true,variantSyncVersion:PROPERTY_VARIANT_SYNC_VERSION},false),true);
   assert.equal(crmListingAcknowledged({ok:false,variantSyncVersion:PROPERTY_VARIANT_SYNC_VERSION},true),false);
@@ -48,8 +49,9 @@ test('legacy receiver acknowledgements never mark previously variable listings a
 test('already-synced variable records enter one-time backfill; ordinary records and prepared successful ones do not', () => {
   assert.equal(crmListingNeedsSync(listing),true);
   assert.equal(crmListingNeedsSync({...listing,variants:undefined}),false);
-  assert.equal(crmListingNeedsSync({...listing,crmListingVariantSyncVersion:1}),false);
-  assert.equal(crmListingNeedsSync({...listing,crmListingVariantSyncVersion:1,crmListingPending:true}),true);
-  assert.deepEqual(needsVariantResync,{'variants.1':{$exists:true},crmListingVariantSyncVersion:{$ne:1}});
+  assert.equal(crmListingNeedsSync({...listing,crmListingVariantSyncVersion:1}),true);
+  assert.equal(crmListingNeedsSync({...listing,crmListingVariantSyncVersion:2}),false);
+  assert.equal(crmListingNeedsSync({...listing,crmListingVariantSyncVersion:2,crmListingPending:true}),true);
+  assert.deepEqual(needsVariantResync,{'variants.1':{$exists:true},crmListingVariantSyncVersion:{$ne:2}});
   assert.deepEqual(pendingListingFilter,{$or:[{crmListingPending:{$ne:false}},needsVariantResync]});
 });

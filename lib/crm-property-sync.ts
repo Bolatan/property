@@ -3,7 +3,7 @@ import type { ObjectId, WithId } from 'mongodb';
 import { Properties, PropertyTombstones, type PropertyDoc } from './models';
 import { getMongoClient } from './mongo';
 import { normalizePropertyType } from './property-types';
-import { selectPropertyVariant } from './property-variants';
+import { selectPropertyVariant, propertyOptionAvailability, availableOptionIndices } from './property-variants';
 
 export const listingCreated = { crmListingRevision: 1, crmListingPending: true };
 export const listingChanged = { crmListingRevision: 1 };
@@ -13,7 +13,7 @@ function url(value: unknown): string | undefined {
   try { const u = new URL(value, site); if (u.protocol === 'https:' && !u.username && !u.password) return u.href; } catch {}
 }
 const strings = (values: string[] = []) => values.slice(0,50).map(url).filter((v): v is string => !!v);
-export const PROPERTY_VARIANT_SYNC_VERSION = 1;
+export const PROPERTY_VARIANT_SYNC_VERSION = 2;
 // Bump an existing variable listing's revision once, even if its old scalar
 // snapshot was marked synced. Retries share that revision until a normal edit.
 export const needsVariantResync = { 'variants.1': { $exists: true }, crmListingVariantSyncVersion: { $ne: PROPERTY_VARIANT_SYNC_VERSION } };
@@ -29,12 +29,15 @@ function optionAttributes(p: PropertyDoc) {
   };
 }
 export function propertyListingSnapshot(p: WithId<PropertyDoc>) {
+  let listingStatus = p.listingStatus || (p.verificationStatus === 'pending' ? 'pending' : p.verificationStatus === 'rejected' ? 'suspended' : p.status === 'sold' ? 'sold' : 'available');
+  if (listingStatus === 'available' && p.variants?.length && !availableOptionIndices({ ...p, listingStatus }).length) listingStatus = 'withdrawn';
   return {
     listingId: p.listingId || String(p._id), title: p.title, location: p.location, state: p.state,
-    type: normalizePropertyType(p.type) ?? p.type, status: p.status, listingStatus: p.listingStatus || (p.verificationStatus === 'pending' ? 'pending' : p.verificationStatus === 'rejected' ? 'suspended' : p.status === 'sold' ? 'sold' : 'available'),
+    type: normalizePropertyType(p.type) ?? p.type, status: p.status, listingStatus,
     ...optionAttributes(p), currency: 'NGN',
     // Explicit [] clears any previous options. Each option inherits shared values.
-    variants: (p.variants || []).map((_, index) => ({ optionNumber: index + 1, ...optionAttributes(selectPropertyVariant(p, index)) })),
+    variantSyncVersion: PROPERTY_VARIANT_SYNC_VERSION,
+    variants: (p.variants || []).map((_, index) => ({ optionNumber: index + 1, ...optionAttributes(selectPropertyVariant(p, index)), availabilityStatus: propertyOptionAvailability({...p, listingStatus}, index) })),
     featured: !!p.featured, verified: !!p.verified, verificationStatus: p.verificationStatus,
     image: url(p.image), images: strings(p.images), virtualTourUrl: url(p.virtualTourUrl),
     media: (p.media || []).slice(0,50).flatMap(m => {
@@ -78,7 +81,7 @@ export async function syncPropertyListing(id: ObjectId): Promise<boolean> {
     await collection.updateOne(filter,{$set:{crmListingAttemptedAt:new Date().toISOString()}});
     // A formerly variable listing also requires acknowledgement when clearing
     // its options; ordinary listings remain compatible with older receivers.
-    const requiresOptions = row.crmListingVariantSyncVersion === PROPERTY_VARIANT_SYNC_VERSION || (row.variants?.length || 0) > 1;
+    const requiresOptions = (row.crmListingVariantSyncVersion || 0) >= 1 || (row.variants?.length || 0) > 1;
     const ok = await send({sourceId:String(id),revision,operation:'upsert',snapshot:propertyListingSnapshot(row)}, requiresOptions);
     if (ok) await collection.updateOne(filter,{$set:{crmListingPending:false}});
     return ok;

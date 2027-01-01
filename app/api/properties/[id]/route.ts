@@ -1,3 +1,4 @@
+import { isPublicListing } from '@/lib/property-discovery';
 import { NextRequest, NextResponse } from 'next/server';
 import { ObjectId } from 'mongodb';
 import { Properties } from '@/lib/models';
@@ -10,7 +11,7 @@ export async function GET(_request: NextRequest, { params }: { params: { id: str
     const properties = await Properties();
     let property = await properties.findOne({ listingId: id });
     if (!property && ObjectId.isValid(id)) property = await properties.findOne({ _id: new ObjectId(id) });
-    if (!property || property.status === 'sold' || property.listingStatus && property.listingStatus !== 'available') {
+    if (!property || !isPublicListing(property)) {
       return NextResponse.json({ error: 'Property not found or is no longer available.' }, { status: 404 });
     }
     return NextResponse.json({ property: { ...property, _id: property._id && typeof property._id === 'object' && 'toHexString' in property._id ? (property._id as ObjectId).toHexString() : id } });
