@@ -21,6 +21,7 @@ export default function FrequentlyAskedQuestionsPage() {
         <CompanyInfoHero
           title="Frequently Asked Questions"
           description="Everything you need to know about buying safely, payment options and the value of your property investment."
+          prominentDescription
           image="/hero/lagos-skyline.jpg"
         />
         <section className="oik-post-hero px-4 py-16 sm:px-6 lg:px-8 lg:py-24" aria-label="Frequently asked questions">

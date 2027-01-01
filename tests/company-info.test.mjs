@@ -85,3 +85,13 @@ test('FAQ Topics card bounces once on viewport entry and preserves sticky positi
   assert.match(css, /@media \(prefers-reduced-motion: reduce\)[\s\S]*?\.faq-topics-bounce-in\s*\{ animation: none; \}/);
   assert.match(css, /\.faq-topics-bounce-in:focus-within\s*\{ animation: none; \}/);
 });
+
+test('only the FAQ hero introduction uses the larger type size and extra top spacing', () => {
+  const faq = read('app/frequently-asked-questions/page.tsx');
+  const services = read('app/services/page.tsx');
+  const hero = read('components/company-info-hero.tsx');
+  assert.match(faq, /<CompanyInfoHero[\s\S]*?prominentDescription[\s\S]*?\/>/);
+  assert.doesNotMatch(services, /prominentDescription/);
+  assert.match(hero, /prominentDescription = false/);
+  assert.ok(hero.includes("prominentDescription ? 'mt-8 text-xl' : 'mt-5 text-lg'"));
+});
