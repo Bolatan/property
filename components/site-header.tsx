@@ -6,11 +6,13 @@ import { useEffect, useRef, useState } from 'react';
 import { ChevronDown, Menu, Phone, UserCircle, X } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { COMPANY_CONTACT } from '@/lib/company-contact';
+import { COMPANY_ABOUT_LINKS } from '@/lib/company-navigation';
 import PropertyCategoryMenu from '@/components/property-category-menu';
 import type { CategoryLocations } from '@/lib/property-discovery';
 
 const aboutSublinks = [
   { href: '/team', label: 'Our Team' },
+  ...COMPANY_ABOUT_LINKS,
   { href: '/#contact', label: 'Contact' },
 ];
 
@@ -147,7 +149,7 @@ export default function SiteHeader() {
               </button>
             </div>
             {aboutOpen && (
-              <div role="menu" className="absolute left-0 top-full w-44 pt-2 motion-menu">
+              <div role="menu" className="absolute right-0 top-full w-64 pt-2 motion-menu">
                 <div className="overflow-hidden rounded-sm border border-border bg-card py-1 shadow-lg">
                   {aboutSublinks.map((sub) => (
                     <Link key={sub.href} href={sub.href} role="menuitem" onClick={() => { setAboutHover(false); setAboutPinned(false); }} className="block px-4 py-2.5 text-sm text-foreground transition hover:bg-muted hover:text-accent">{sub.label}</Link>

@@ -5,31 +5,33 @@
 :root {
   --font-display: var(--font-sans);
   --background: 0 0% 100%;
-  --foreground: 85 35% 13%;
+  --foreground: 144.444 45.763% 11.569%;
   --card: 0 0% 100%;
-  --card-foreground: 85 35% 13%;
+  --card-foreground: 144.444 45.763% 11.569%;
   --popover: 0 0% 100%;
-  --popover-foreground: 85 35% 13%;
-  --primary: 85 75% 24%;
+  --popover-foreground: 144.444 45.763% 11.569%;
+  --primary: 142.430 71.812% 29.216%;
   --primary-foreground: 0 0% 100%;
-  --secondary: 85 85% 94%;
-  --secondary-foreground: 85 35% 13%;
-  --muted: 85 45% 97%;
-  --muted-foreground: 85 20% 32%;
-  --accent: 85 75% 24%;
+  --secondary: 140.625 84.211% 92.549%;
+  --secondary-foreground: 144.444 45.763% 11.569%;
+  --muted: 130.000 42.857% 97.255%;
+  --muted-foreground: 145.455 23.404% 27.647%;
+  --accent: 142.430 71.812% 29.216%;
   --accent-foreground: 0 0% 100%;
   --destructive: 0 72% 46%;
   --destructive-foreground: 0 0% 98%;
-  --success: 152 45% 34%;
+  --success: 142.430 71.812% 29.216%;
   --warning: 38 92% 50%;
   --error: 0 72% 46%;
-  --border: 85 45% 85%;
-  --input: 85 24% 45%;
-  --ring: 85 75% 24%;
-  --brand-surface: 85 85% 94%;
-  --brand: 85 78% 55%;
-  --brand-hover: 85 75% 48%;
-  --brand-foreground: 85 35% 13%;
+  --border: 134.483 36.709% 84.510%;
+  --input: 141.290 13.420% 45.294%;
+  --ring: 142.430 71.812% 29.216%;
+  --brand-surface: 138.462 76.471% 96.667%;
+  /* Official OiK primary #16A34A, secondary #15803D, and related greens. */
+  --brand: 142.128 76.216% 36.275%;
+  --brand-hover: 142.086 70.563% 45.294%;
+  --brand-foreground: 140.000 76.744% 8.431%;
+  --brand-deep: 143.810 61.165% 20.196%;
   --radius: 0.375rem;
 }
 
@@ -129,22 +131,22 @@
   background: hsl(var(--primary));
   color: hsl(var(--primary-foreground));
 }
-/* DarkGreen (#006400) hero tint. The Team hero fades to clear; the
+/* Deep OiK brand green (#14532D) hero tint. The Team hero fades to clear; the
    landing and oil palm heroes use a solid overlay covering only the left half. */
-.oik-media-hero { background-color: #006400; color: #fff; }
+.oik-media-hero { background-color: hsl(var(--brand-deep)); color: #fff; }
 .oik-hero-overlay {
   background: linear-gradient(to right,
-    rgb(0 100 0 / .95) 0%,
-    rgb(0 100 0 / .9) 30%,
-    rgb(0 100 0 / .75) 40%,
-    rgb(0 100 0 / 0) 50%,
+    hsl(var(--brand-deep) / .95) 0%,
+    hsl(var(--brand-deep) / .9) 30%,
+    hsl(var(--brand-deep) / .75) 40%,
+    hsl(var(--brand-deep) / 0) 50%,
     transparent 100%);
 }
 .oik-hero-overlay--split {
-  background-color: rgb(0 100 0 / .65);
+  background-color: hsl(var(--brand-deep) / .65);
 }
-.oik-hero-copy :is(h1, p) { text-shadow: 0 1px 3px #002600, 0 2px 8px #002600, 0 2px 12px #002600; }
-.oik-post-hero { background-color: #006400; color: #fff; }
+.oik-hero-copy :is(h1, p) { text-shadow: 0 1px 3px hsl(var(--brand-foreground)), 0 2px 8px hsl(var(--brand-foreground)), 0 2px 12px hsl(var(--brand-foreground)); }
+.oik-post-hero { background-color: hsl(var(--brand-deep)); color: #fff; }
 
 .oik-home #contact {
   color: hsl(var(--card-foreground));

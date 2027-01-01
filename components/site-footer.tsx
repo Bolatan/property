@@ -2,6 +2,7 @@ import Link from 'next/link';
 import Image from 'next/image';
 import { Mail, MapPin, Phone } from 'lucide-react';
 import { COMPANY_CONTACT } from '@/lib/company-contact';
+import { COMPANY_ABOUT_LINKS } from '@/lib/company-navigation';
 
 export default function SiteFooter() {
   return (
@@ -27,7 +28,14 @@ export default function SiteFooter() {
           </div>
           <div>
             <h3 className="text-xs font-medium uppercase tracking-[0.14em] text-accent">Company</h3>
-            <ul className="mt-4 space-y-3 text-sm text-muted-foreground"><li><Link className="transition hover:text-accent" href="/#about">About OiK</Link></li><li><Link className="transition hover:text-accent" href="/#contact">Contact</Link></li><li><Link className="transition hover:text-accent" href="/account">Account</Link></li></ul>
+            <ul className="mt-4 space-y-3 text-sm text-muted-foreground">
+              <li><Link className="transition hover:text-accent" href="/#about">About OiK</Link></li>
+              {COMPANY_ABOUT_LINKS.map((link) => (
+                <li key={link.href}><a className="transition hover:text-accent" href={link.href}>{link.label}</a></li>
+              ))}
+              <li><Link className="transition hover:text-accent" href="/#contact">Contact</Link></li>
+              <li><Link className="transition hover:text-accent" href="/account">Account</Link></li>
+            </ul>
           </div>
           <div>
             <h3 className="text-xs font-medium uppercase tracking-[0.14em] text-accent">Contact</h3>

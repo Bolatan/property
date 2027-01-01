@@ -37,3 +37,17 @@ test('header and footer retain main navigation and contact integration', () => {
   for (const token of ['PropertyCategoryMenu', '/oil-palm-investment', '/blog', '/#how-it-works', '/#locations', '/#about', '/team', '/account', 'COMPANY_CONTACT.whatsappHref']) assert.ok(header.includes(token), token);
   for (const token of ['COMPANY_CONTACT.telephoneHref', 'COMPANY_CONTACT.emailHref', '/properties', '/team', '/blog', '/#contact', 'Turning Properties into Possibilities']) assert.ok(footer.includes(token), token);
 });
+
+
+test('official Services and FAQ pages are linked under About on desktop and mobile and in the Company footer', () => {
+  const links = read('lib/company-navigation.ts');
+  assert.match(links, /href: 'https:\/\/oikinvestment\.com\/services', label: 'Services'/);
+  assert.match(links, /href: 'https:\/\/oikinvestment\.com\/frequently-asked-questions', label: 'Frequently Asked Questions'/);
+  const header = read('components/site-header.tsx');
+  const footer = read('components/site-footer.tsx');
+  assert.match(header, /const aboutSublinks = \[\s*\{ href: '\/team'[^}]+\},\s*\.\.\.COMPANY_ABOUT_LINKS,/);
+  assert.equal([...header.matchAll(/aboutSublinks\.map\(/g)].length, 2);
+  assert.match(header, /role="menu"[\s\S]*aboutSublinks\.map[\s\S]*role="menuitem"/);
+  assert.match(header, /aboutSublinks\.map\(\(sub\) => <Link[^>]+onClick=\{closeMobile\}/);
+  assert.match(footer, />Company<\/h3>[\s\S]*COMPANY_ABOUT_LINKS\.map[\s\S]*href=\{link.href\}/);
+});

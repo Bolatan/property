@@ -70,7 +70,7 @@ export default async function Home() {
               </span>
               <div>
                 <p className="font-display text-3xl font-medium text-white">{s.value}</p>
-                <p className="text-sm text-lime-100">{s.label}</p>
+                <p className="text-sm text-brand-surface">{s.label}</p>
               </div>
             </div>
           ))}
