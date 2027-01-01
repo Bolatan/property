@@ -39,7 +39,10 @@ export function validateAdminProperty(value: unknown, options: { allowMissingIma
   if (!transactionTypes.includes(value.status as (typeof transactionTypes)[number])) return { error: 'Choose a valid transaction type.' };
   if (!listingStatuses.includes(value.listingStatus as (typeof listingStatuses)[number])) return { error: 'Choose a valid listing status.' };
   if (typeof value.price !== 'number' || !Number.isFinite(value.price) || value.price <= 0 || value.price > 1_000_000_000_000) return { error: 'Enter a valid price.' };
-  if (typeof value.areaSqm !== 'number' || !Number.isFinite(value.areaSqm) || value.areaSqm <= 0 || value.areaSqm > 10_000_000) return { error: 'Enter a valid property area.' };
+  const areaSqm = value.areaSqm;
+  const missingArea = areaSqm === undefined || areaSqm === null || (typeof areaSqm === 'string' && !areaSqm.trim());
+  if (!missingArea &&
+      (typeof areaSqm !== 'number' || !Number.isFinite(areaSqm) || areaSqm <= 0 || areaSqm > 10_000_000)) return { error: 'Enter a valid property area.' };
   for (const key of ['bedrooms', 'bathrooms', 'parkingSpaces']) {
     const number = value[key] === undefined ? 0 : value[key];
     if (typeof number !== 'number' || !Number.isInteger(number) || number < 0 || number > 1000) return { error: `Enter a valid ${key}.` };
@@ -81,7 +84,7 @@ export function validateAdminProperty(value: unknown, options: { allowMissingIma
       ...(bqRooms !== undefined ? { bqRooms: bqRooms as number | null } : {}),
       bathrooms: value.bathrooms === undefined ? 0 : value.bathrooms as number,
       parkingSpaces: value.parkingSpaces === undefined ? 0 : value.parkingSpaces as number,
-      areaSqm: value.areaSqm,
+      ...(typeof areaSqm === 'number' ? { areaSqm } : {}),
       image: image.trim(),
       images: images as string[],
       ...(virtualTourUrl !== undefined ? { virtualTourUrl } : {}),

@@ -118,10 +118,16 @@ export async function POST(request: NextRequest) {
     }
     const properties = await Properties();
     // Read identity, availability and the current cover URL; do not fetch media or private metadata.
-    const existing = await properties.find({}, { projection: { title: 1, location: 1, state: 1, type: 1, status: 1, listingId: 1, listingStatus: 1, verificationStatus: 1, image: 1 } }).toArray();
+    const existing = await properties.find({}, { projection: { title: 1, location: 1, state: 1, type: 1, status: 1, listingId: 1, listingStatus: 1, verificationStatus: 1, image: 1, variants: 1 } }).toArray();
     const plans = planCsvRows(rows, existing.map(item => ({ ...item, id: String(item._id) }))).map(plan => {
       if (!plan.row.property || (plan.duplicate !== 'none' && plan.duplicate !== 'existing')) return plan;
       const previous = existing.find(item => String(item._id) === plan.matchId);
+      if (previous && mode === 'update') {
+        try { csvUpdateFields(plan.row.property, plan.row.supplied, previous.variants); }
+        catch (error) {
+          return { ...plan, row: { ...plan.row, property: null, errors: [error instanceof Error ? error.message : 'Invalid variable property update.'] } };
+        }
+      }
       const imageWarning = csvImageWarning(plan.row.property, plan.row.supplied, previous);
       return { ...plan, warning: [plan.warning, imageWarning].filter(Boolean).join(' ') || undefined };
     });
@@ -131,7 +137,7 @@ export async function POST(request: NextRequest) {
       action: actionForRow(plan, mode),
     }));
     if (body.action === 'preview') return NextResponse.json({ results: preview });
-    if (rows.some(row => !row.property)) {
+    if (plans.some(plan => !plan.row.property)) {
       return NextResponse.json({ error: 'One or more rows need correction. No properties were imported.', results: preview }, { status: 422 });
     }
 
@@ -154,7 +160,7 @@ export async function POST(request: NextRequest) {
           const id = new ObjectId(plan.matchId!);
           const previous = existing.find(item => String(item._id) === plan.matchId)!;
           // Guard against a listing changing identity or being removed after we matched it.
-          const fields = csvUpdateFields(property, row.supplied);
+          const fields = csvUpdateFields(property, row.supplied, previous.variants);
           if (!canPublishCsvUpdate(previous, fields)) {
             summary.failed++;
             results.push({ ...base, imported: false, outcome: 'failed', errors: ['Add a real cover image before publishing this draft.'] });

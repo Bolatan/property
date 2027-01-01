@@ -6,7 +6,7 @@ import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Textarea } from '@/components/ui/textarea';
 
-export default function InspectionRequestForm({ propertyId, propertyTitle }: { propertyId: string; propertyTitle: string }) {
+export default function InspectionRequestForm({ propertyId, propertyTitle, variantLabel }: { propertyId: string; propertyTitle: string; variantLabel?: string }) {
   const [status, setStatus] = useState('');
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
@@ -17,7 +17,7 @@ export default function InspectionRequestForm({ propertyId, propertyTitle }: { p
     try {
       const preferredAt = new Date(String(data.preferredAt || ''));
       if (Number.isNaN(preferredAt.getTime())) throw new Error('Select a valid inspection date and time.');
-      const response = await fetch('/api/inspections', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ ...data, propertyId, preferredAt: preferredAt.toISOString() }) });
+      const response = await fetch('/api/inspections', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ ...data, ...(variantLabel ? { message: String(data.message || '') + '\nSelected option: ' + variantLabel } : {}), propertyId, preferredAt: preferredAt.toISOString() }) });
       const result = await response.json();
       if (!response.ok) throw new Error(result.error || 'Unable to request inspection.');
       setStatus('Your request has been sent. The agent or owner will confirm the time.');

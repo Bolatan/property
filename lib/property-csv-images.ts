@@ -1,17 +1,42 @@
 import { validateAdminProperty } from './admin-properties';
 import { PROPERTY_CSV_PLACEHOLDER, PROPERTY_UPLOAD_PLACEHOLDER, isPropertyPlaceholder } from './property-upload-placeholder';
 import type { PropertyDoc } from './models';
+import type { PropertyVariant } from './property-types';
+import { isVariantField, MAX_PROPERTY_VARIANTS } from './property-variants';
 
 export function validateCsvProperty(input: Record<string, unknown>) {
   const values = { ...input };
   delete values.listingId;
   delete values._id;
+  const variants = values.variants;
+  delete values.variants;
   // Only a genuinely omitted/blank cover is optional. Invalid non-empty
   // values must still be rejected, and a blank cover must not be an update.
   if (values.image === null || values.image === undefined || (typeof values.image === 'string' && !values.image.trim())) delete values.image;
+  // A blank or omitted area is not an update and is not stored as zero.
+  if (values.areaSqm === null || values.areaSqm === undefined || (typeof values.areaSqm === 'string' && !values.areaSqm.trim())) delete values.areaSqm;
   const supplied = Object.keys(values).filter(key => values[key] !== undefined && values[key] !== null && values[key] !== '');
   const validation = validateAdminProperty({ listingStatus: 'available', featured: false, ...values }, { allowMissingImage: true });
-  return { supplied, ...validation };
+  if (!validation.property || variants === undefined) return { supplied, ...validation };
+  if (!Array.isArray(variants) || variants.length < 2 || variants.length > MAX_PROPERTY_VARIANTS) {
+    return { supplied, error: `A variable property needs 2–${MAX_PROPERTY_VARIANTS} options.` };
+  }
+  const normalized: PropertyVariant[] = [];
+  let keys: string[] | undefined;
+  for (let index = 0; index < variants.length; index++) {
+    const option = variants[index];
+    if (!option || typeof option !== 'object' || Array.isArray(option)) return { supplied, error: `Option ${index + 1} is invalid.` };
+    const optionKeys = Object.keys(option).sort();
+    if (!optionKeys.length || optionKeys.some(key => !isVariantField(key) || option[key] == null || (typeof option[key] === 'string' && !option[key].trim())) ||
+        (keys && keys.join(',') !== optionKeys.join(','))) {
+      return { supplied, error: 'Each option must specify the same supported variable attributes with non-blank values.' };
+    }
+    keys = optionKeys;
+    const result = validateAdminProperty({ listingStatus: 'available', featured: false, ...values, ...option }, { allowMissingImage: true });
+    if (!result.property) return { supplied, error: `Option ${index + 1}: ${result.error}` };
+    normalized.push(Object.fromEntries(optionKeys.map(key => [key, result.property![key as keyof PropertyDoc]])) as PropertyVariant);
+  }
+  return { supplied: Array.from(new Set([...supplied, ...keys!, 'variants'])), property: { ...validation.property, ...normalized[0], variants: normalized } };
 }
 
 export function csvNewProperty(property: PropertyDoc, supplied: string[]): PropertyDoc {

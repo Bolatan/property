@@ -1,5 +1,6 @@
 import type { PropertyDoc } from './models';
-import { normalizePropertyType } from './property-types';
+import { normalizePropertyType, type PropertyVariant } from './property-types';
+import { mergeCsvVariants } from './property-variants';
 
 type Identity = Pick<PropertyDoc, 'title' | 'location' | 'state' | 'type' | 'status'>;
 export type ExistingIdentity = Identity & { id: string };
@@ -49,8 +50,10 @@ export function planCsvRows(rows: CsvRow[], existing: ExistingIdentity[]) {
 // Only CSV-editable, explicitly supplied fields may be overwritten.
 // IDs, verification, ownership, uploaded media and other metadata are never copied.
 const editable = ['title', 'location', 'state', 'lga', 'type', 'status', 'price', 'priceLabel', 'bedrooms', 'bqRooms', 'bathrooms', 'parkingSpaces', 'areaSqm', 'image', 'images', 'virtualTourUrl', 'description', 'featured', 'listingStatus'] as const;
-export function csvUpdateFields(property: PropertyDoc, supplied: string[]): Partial<PropertyDoc> {
-  return Object.fromEntries(editable.filter(key => supplied.includes(key) && property[key] !== undefined).map(key => [key, property[key]])) as Partial<PropertyDoc>;
+export function csvUpdateFields(property: PropertyDoc, supplied: string[], previousVariants?: PropertyVariant[]): Partial<PropertyDoc> {
+  const fields = Object.fromEntries(editable.filter(key => supplied.includes(key) && property[key] !== undefined).map(key => [key, property[key]])) as Partial<PropertyDoc>;
+  if (previousVariants?.length || supplied.includes('variants')) fields.variants = mergeCsvVariants(previousVariants, property.variants, supplied);
+  return fields;
 }
 
 export function actionForRow(plan: ReturnType<typeof planCsvRows>[number], mode: ImportMode, confirmed = false): 'add' | 'update' | 'skip' | 'fail' {
