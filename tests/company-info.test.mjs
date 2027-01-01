@@ -95,3 +95,8 @@ test('only the FAQ hero introduction uses the larger type size and extra top spa
   assert.match(hero, /prominentDescription = false/);
   assert.ok(hero.includes("prominentDescription ? 'mt-8 text-xl' : 'mt-5 text-lg'"));
 });
+
+test('FAQ Topics card has a pronounced shadow against the green background', () => {
+  const page = read('app/frequently-asked-questions/page.tsx');
+  assert.match(page, /<nav aria-label="FAQ categories" className="[^"]*shadow-xl shadow-black\/30"/);
+});
