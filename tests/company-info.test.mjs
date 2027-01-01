@@ -78,8 +78,10 @@ test('FAQ Topics card bounces once on viewport entry and preserves sticky positi
   assert.match(entrance, /prefers-reduced-motion: reduce/);
   assert.match(entrance, /className="lg:sticky lg:top-24"/);
   assert.match(entrance, /entered \? 'faq-topics-bounce-in' : undefined/);
-  assert.match(css, /\.faq-topics-bounce-in\s*\{[^}]*animation: faq-topics-enter 900ms/);
-  assert.match(css, /@keyframes faq-topics-enter[\s\S]*?translateY\(-9px\)[\s\S]*?translateY\(3px\)[\s\S]*?100%[^}]*transform: none/);
+  assert.match(css, /\.faq-topics-bounce-in\s*\{[^}]*animation: faq-topics-enter 650ms/);
+  assert.match(css, /@keyframes faq-topics-enter[\s\S]*?translateY\(10px\)[\s\S]*?translateY\(-3px\)[\s\S]*?translateY\(1px\)[\s\S]*?100%[^}]*transform: none/);
+  const frames = css.slice(css.indexOf('@keyframes faq-topics-enter'), css.indexOf('@keyframes back-to-top-enter'));
+  assert.doesNotMatch(frames, /scale\(/);
   assert.match(css, /@media \(prefers-reduced-motion: reduce\)[\s\S]*?\.faq-topics-bounce-in\s*\{ animation: none; \}/);
   assert.match(css, /\.faq-topics-bounce-in:focus-within\s*\{ animation: none; \}/);
 });

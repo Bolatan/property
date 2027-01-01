@@ -28,7 +28,8 @@ test('team portrait frames fit entire photographs without cropping or stretching
   const page = await readFile(new URL('../app/team/page.tsx', import.meta.url), 'utf8');
   const card = page.slice(page.indexOf('function ProfileCard'), page.indexOf('const groups'));
   assert.match(card, /aspect-\[4\/3\] w-full shrink-0[^"]*overflow-hidden/);
-  assert.match(card, /<img[^>]+className="[^"]*h-full w-full bg-card p-3 object-contain object-center sm:p-4"/);
+  assert.match(card, /<img[^>]+className=\{\x60[^\x60]*h-full w-full bg-card object-contain object-center/);
+  assert.match(card, /person.photoCompact \? 'p-0' : 'p-3 sm:p-4'/);
   assert.doesNotMatch(card, /object-cover/);
 });
 
@@ -40,4 +41,13 @@ test('team portraits use the uncropped source framing and consistent white backg
   assert.equal(entries.find(person => person.name === 'Jennifer Efosa').photo, '/staff/jennifer-efosa-white.jpg');
   assert.equal(entries.find(person => person.name === 'Wisdom Munachisom').photo, '/staff/wisdom-munachisom-white.jpg');
   assert.equal(entries.find(person => person.name === 'Smart Doubra').photo, '/staff/smart-doubra.jpg');
+});
+
+test('only Jennifer Efosa and Smart Doubra use the larger, still-contained portrait inset', async () => {
+  const entries = (await cms.getEntries('team')).map(entry => entry.data);
+  assert.deepEqual(entries.filter(person => person.photoCompact).map(person => person.name).sort(), ['Jennifer Efosa', 'Smart Doubra']);
+  assert.ok(entries.filter(person => !person.photoCompact).length === 4);
+  const page = await readFile(new URL('../app/team/page.tsx', import.meta.url), 'utf8');
+  assert.match(page, /photoCompact: member.photoCompact/);
+  assert.doesNotMatch(page, /photoCompact: agent/);
 });
