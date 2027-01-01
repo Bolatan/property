@@ -2,6 +2,7 @@ import type { Metadata } from 'next';
 import Link from 'next/link';
 import { ArrowRight, ChevronDown } from 'lucide-react';
 import CompanyInfoHero from '@/components/company-info-hero';
+import FaqTopicsEntrance from '@/components/faq-topics-entrance';
 import SiteHeader from '@/components/site-header';
 import SiteFooter from '@/components/site-footer';
 import { Button } from '@/components/ui/button';
@@ -25,18 +26,20 @@ export default function FrequentlyAskedQuestionsPage() {
         <section className="oik-post-hero px-4 py-16 sm:px-6 lg:px-8 lg:py-24" aria-label="Frequently asked questions">
           <div className="mx-auto grid max-w-7xl gap-8 lg:grid-cols-[16rem_minmax(0,1fr)] lg:gap-12">
             <aside>
-              <nav aria-label="FAQ categories" className="rounded-2xl border border-border bg-card p-5 text-card-foreground shadow-sm lg:sticky lg:top-24">
-                <h2 className="font-display text-lg font-semibold">Topics</h2>
-                <ul className="mt-3 space-y-1">
-                  {COMPANY_FAQ_GROUPS.map(group => (
-                    <li key={group.id}>
-                      <a href={`#${group.id}`} className="flex items-center justify-between gap-3 rounded-lg px-3 py-3 text-sm font-medium transition hover:bg-brand-surface hover:text-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">
-                        {group.title}<ArrowRight aria-hidden="true" className="h-4 w-4 shrink-0 text-primary" />
-                      </a>
-                    </li>
-                  ))}
-                </ul>
-              </nav>
+              <FaqTopicsEntrance>
+                <nav aria-label="FAQ categories" className="rounded-2xl border border-border bg-card p-5 text-card-foreground shadow-sm">
+                    <h2 className="font-display text-lg font-semibold">Topics</h2>
+                    <ul className="mt-3 space-y-1">
+                      {COMPANY_FAQ_GROUPS.map(group => (
+                        <li key={group.id}>
+                          <a href={`#${group.id}`} className="flex items-center justify-between gap-3 rounded-lg px-3 py-3 text-sm font-medium transition hover:bg-brand-surface hover:text-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">
+                            {group.title}<ArrowRight aria-hidden="true" className="h-4 w-4 shrink-0 text-primary" />
+                          </a>
+                        </li>
+                      ))}
+                    </ul>
+                </nav>
+              </FaqTopicsEntrance>
             </aside>
             <div className="min-w-0 space-y-10">
               {COMPANY_FAQ_GROUPS.map(group => (

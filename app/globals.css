@@ -89,9 +89,18 @@
   }
   .motion-nav-link:hover::after, .motion-nav-link:focus-visible::after { transform: scaleX(1); }
   .motion-menu { animation: menu-in 220ms cubic-bezier(.2,.75,.2,1) both; }
+  .faq-topics-bounce-in { animation: faq-topics-enter 900ms cubic-bezier(.2,.75,.2,1); }
+  .faq-topics-bounce-in:focus-within { animation: none; }
   .animate-back-to-top {
     animation: back-to-top-enter 850ms cubic-bezier(0.18, 0.89, 0.32, 1.28) both;
   }
+}
+
+@keyframes faq-topics-enter {
+  0% { opacity: .65; transform: translateY(24px) scale(.97); }
+  54% { opacity: 1; transform: translateY(-9px) scale(1.015); }
+  76% { opacity: 1; transform: translateY(3px) scale(.995); }
+  100% { opacity: 1; transform: none; }
 }
 
 @keyframes back-to-top-enter {
@@ -103,7 +112,7 @@
 
 @media (prefers-reduced-motion: reduce) {
   html { scroll-behavior: auto; }
-  .animate-back-to-top, .hero-reveal, .hero-reveal-title, .hero-media-entry, .motion-menu { animation: none; }
+  .animate-back-to-top, .hero-reveal, .hero-reveal-title, .hero-media-entry, .motion-menu, .faq-topics-bounce-in { animation: none; }
   .animate-fade-up.reveal-pending, .animate-fade-up.reveal-pending:not(.is-visible):not(:focus-within) { opacity: 1; transform: none; transition: none; }
   .motion-image, .motion-nav-link::after { transition: none; }
   .group:hover .motion-image, .group:focus-visible .motion-image { transform: none; }
