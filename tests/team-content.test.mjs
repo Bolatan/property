@@ -30,7 +30,7 @@ test('team portrait frames preserve aspect ratio and contain the visible subject
   assert.match(card, /aspect-\[4\/3\] w-full shrink-0[^"]*overflow-hidden/);
   assert.match(card, /<img[^>]+className=\{\x60[^\x60]*absolute block object-contain/);
   assert.ok(card.includes("person.staffPortrait ? 'bg-[#bbbbbb]' : 'bg-card'"));
-  assert.ok(card.includes("person.photoCompact ? 'bottom-[max(0.75rem,calc(5.5556%_+_0.5rem))] sm:bottom-[max(1rem,calc(5.5556%_+_0.6666667rem))] -left-[14%] h-[116%] w-[128%] max-w-none object-bottom p-0' : person.photoPaddedBottom ? 'bottom-3 sm:bottom-4 left-1/2 -translate-x-1/2 h-full w-[calc(105%_-_1.575rem)] sm:w-[calc(105%_-_2.1rem)] max-w-none object-bottom p-0' : 'inset-0 h-full w-full object-center p-3 sm:p-4'"));
+  assert.ok(card.includes("person.photoCompact ? `bottom-[max(0.75rem,calc(5.5556%_+_0.5rem))] sm:bottom-[max(1rem,calc(5.5556%_+_0.6666667rem))] ${compactSize} max-w-none object-bottom p-0` : person.photoPaddedBottom ? 'bottom-3 sm:bottom-4 left-1/2 -translate-x-1/2 h-full w-[calc(110%_-_1.65rem)] sm:w-[calc(110%_-_2.2rem)] max-w-none object-bottom p-0' : 'inset-0 h-full w-full object-center p-3 sm:p-4'"));
   assert.doesNotMatch(card, /object-cover/);
 });
 
@@ -49,7 +49,7 @@ test('only Jennifer Efosa and Smart Doubra use the larger, still-contained portr
   assert.deepEqual(entries.filter(person => person.photoCompact).map(person => person.name).sort(), ['Jennifer Efosa', 'Smart Doubra']);
   assert.ok(entries.filter(person => !person.photoCompact).length === 4);
   const page = await readFile(new URL('../app/team/page.tsx', import.meta.url), 'utf8');
-  assert.match(page, /photoCompact: member.photoCompact, photoPaddedBottom: member.photoPaddedBottom, staffPortrait: true/);
+  assert.match(page, /photoCompact: member.photoCompact, photoCompactZoom: member.photoCompactZoom, photoPaddedBottom: member.photoPaddedBottom, staffPortrait: true/);
   assert.doesNotMatch(page, /photoCompact: agent/);
 });
 
@@ -61,4 +61,11 @@ test('only Seyi uses a slightly enlarged portrait with the vertical reference bo
   const page = await readFile(new URL('../app/team/page.tsx', import.meta.url), 'utf8');
   assert.match(page, /photoPaddedBottom: member.photoPaddedBottom/);
   assert.doesNotMatch(page, /photoPaddedBottom: agent/);
+});
+
+test('Jennifer alone has additional compact portrait zoom, leaving Smart at the existing size', async () => {
+  const entries = (await cms.getEntries('team')).map(entry => entry.data);
+  assert.deepEqual(entries.filter(person => person.photoCompactZoom).map(person => person.name), ['Jennifer Efosa']);
+  const page = await readFile(new URL('../app/team/page.tsx', import.meta.url), 'utf8');
+  assert.ok(page.includes("person.photoCompactZoom ? '-left-[17%] h-[122%] w-[134%]' : '-left-[14%] h-[116%] w-[128%]'"));
 });
