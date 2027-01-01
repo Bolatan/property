@@ -28,19 +28,20 @@ test('team portrait frames fit entire photographs without cropping or stretching
   const page = await readFile(new URL('../app/team/page.tsx', import.meta.url), 'utf8');
   const card = page.slice(page.indexOf('function ProfileCard'), page.indexOf('const groups'));
   assert.match(card, /aspect-\[4\/3\] w-full shrink-0[^"]*overflow-hidden/);
-  assert.match(card, /<img[^>]+className=\{\x60[^\x60]*h-full w-full bg-card object-contain object-center/);
-  assert.match(card, /person.photoCompact \? 'p-0' : 'p-3 sm:p-4'/);
+  assert.match(card, /<img[^>]+className=\{\x60[^\x60]*h-full object-contain object-center/);
+  assert.ok(card.includes("person.staffPortrait ? 'bg-[#bbbbbb]' : 'bg-card'"));
+  assert.ok(card.includes("person.photoCompact ? 'inset-y-0 -left-[5%] w-[110%] max-w-none p-0' : 'inset-0 w-full p-3 sm:p-4'"));
   assert.doesNotMatch(card, /object-cover/);
 });
 
-test('team portraits use the uncropped source framing and consistent white backgrounds', async () => {
+test('team portraits use the uncropped source framing and consistent silver backgrounds', async () => {
   const entries = (await cms.getEntries('team')).map(entry => entry.data);
-  assert.equal(entries.find(person => person.name === 'Mayowa Fagite').photo, '/staff/mayowa-fagite-full-white.jpg');
-  assert.equal(entries.find(person => person.name === 'Omolabake Popoola').photo, '/staff/omolabake-popoola-full.jpg');
-  assert.equal(entries.find(person => person.name === 'Oluwaseyi Kudakin').photo, '/staff/seyi-kudakin-white.jpg');
-  assert.equal(entries.find(person => person.name === 'Jennifer Efosa').photo, '/staff/jennifer-efosa-white.jpg');
-  assert.equal(entries.find(person => person.name === 'Wisdom Munachisom').photo, '/staff/wisdom-munachisom-white.jpg');
-  assert.equal(entries.find(person => person.name === 'Smart Doubra').photo, '/staff/smart-doubra.jpg');
+  assert.equal(entries.find(person => person.name === 'Mayowa Fagite').photo, '/staff/mayowa-fagite-silver.jpg');
+  assert.equal(entries.find(person => person.name === 'Omolabake Popoola').photo, '/staff/omolabake-popoola-silver.jpg');
+  assert.equal(entries.find(person => person.name === 'Oluwaseyi Kudakin').photo, '/staff/seyi-kudakin-silver.jpg');
+  assert.equal(entries.find(person => person.name === 'Jennifer Efosa').photo, '/staff/jennifer-efosa-silver.jpg');
+  assert.equal(entries.find(person => person.name === 'Wisdom Munachisom').photo, '/staff/wisdom-munachisom-silver.jpg');
+  assert.equal(entries.find(person => person.name === 'Smart Doubra').photo, '/staff/smart-doubra-silver.jpg');
 });
 
 test('only Jennifer Efosa and Smart Doubra use the larger, still-contained portrait inset', async () => {
@@ -48,6 +49,6 @@ test('only Jennifer Efosa and Smart Doubra use the larger, still-contained portr
   assert.deepEqual(entries.filter(person => person.photoCompact).map(person => person.name).sort(), ['Jennifer Efosa', 'Smart Doubra']);
   assert.ok(entries.filter(person => !person.photoCompact).length === 4);
   const page = await readFile(new URL('../app/team/page.tsx', import.meta.url), 'utf8');
-  assert.match(page, /photoCompact: member.photoCompact/);
+  assert.match(page, /photoCompact: member.photoCompact, staffPortrait: true/);
   assert.doesNotMatch(page, /photoCompact: agent/);
 });
