@@ -7,7 +7,7 @@ const css = read('app/globals.css');
 const root = css.match(/:root\s*\{([^}]+)\}/)[1];
 
 function rgb(scope, token) {
-  const match = scope.match(new RegExp('--' + token + ':\\s*(\\d+)\\s+(\\d+)%\\s+(\\d+)%'));
+  const match = scope.match(new RegExp('--' + token + ':\\s*(\\d+(?:\\.\\d+)?)\\s+(\\d+(?:\\.\\d+)?)%\\s+(\\d+(?:\\.\\d+)?)%'));
   assert.ok(match, token);
   const [, rawH, rawS, rawL] = match.map(Number);
   const h = rawH / 60, s = rawS / 100, l = rawL / 100;
@@ -23,14 +23,16 @@ function contrast(a,b) {
   const l = [luminance(a),luminance(b)].sort((x,y) => y-x);
   return (l[0]+.05)/(l[1]+.05);
 }
-test('brand has white cards and light green surfaces and controls', () => {
-  assert.deepEqual(rgb(root,'background'), [1,1,1]);
-  assert.deepEqual(rgb(root,'card'), [1,1,1]);
-  for (const token of ['brand-surface','brand','brand-hover']) {
-    const [r,g,b] = rgb(root,token);
-    assert.ok(g > r && r > b && g > .65 && r > .4, token);
-  }
-  assert.doesNotMatch(css, /--gold:|oik-dark-surface/);
+test('the official OiK green palette is used across the site, with white cards and pale-green surfaces', () => {
+  assert.deepEqual(rgb(root, 'background'), [1,1,1]);
+  assert.deepEqual(rgb(root, 'card'), [1,1,1]);
+  const channels = token => rgb(root, token).map(v => Math.round(v * 255));
+  assert.deepEqual(channels('brand'), [22, 163, 74]);
+  assert.deepEqual(channels('primary'), [21, 128, 61]);
+  assert.deepEqual(channels('accent'), [21, 128, 61]);
+  assert.deepEqual(channels('brand-surface'), [240, 253, 244]);
+  assert.deepEqual(channels('brand-deep'), [20, 83, 45]);
+  assert.doesNotMatch(css, /--gold:|oik-dark-surface|#006400/);
 });
 test('shared text, links, actions, light surfaces and form outlines retain contrast', () => {
   for (const [a,b] of [
@@ -39,13 +41,14 @@ test('shared text, links, actions, light surfaces and form outlines retain contr
     ['primary-foreground','primary'],['secondary-foreground','secondary'],
     ['brand-foreground','brand'],['brand-foreground','brand-hover'],['brand-foreground','brand-surface'],
     ['foreground','brand-surface'],['muted-foreground','brand-surface'],['accent','brand-surface'],
+    ['brand-surface','brand-deep'],['secondary','brand-deep'],['primary-foreground','brand-deep'],
   ]) assert.ok(contrast(rgb(root,a),rgb(root,b)) >= 4.5, a + ' on ' + b);
   for (const surface of ['background','brand-surface']) {
     assert.ok(contrast(rgb(root,'input'),rgb(root,surface)) >= 3, 'input outline on ' + surface);
     assert.ok(contrast(rgb(root,'ring'),rgb(root,surface)) >= 3, 'focus ring on ' + surface);
   }
 });
-test('ordinary public and dashboard surfaces retain the lime and white theme', () => {
+test('ordinary public and dashboard surfaces use the official green and white theme', () => {
   for (const path of ['app/page.tsx','components/home-sections.tsx','components/site-footer.tsx','app/properties/page.tsx','app/properties/properties-client.tsx','app/blog/page.tsx','app/oil-palm-investment/page.tsx','app/account/page.tsx','app/admin/page.tsx','app/business/page.tsx','components/property-detail.tsx']) {
     const source = read(path);
     assert.match(source, /bg-brand-surface/, path);
@@ -53,7 +56,7 @@ test('ordinary public and dashboard surfaces retain the lime and white theme', (
   }
   assert.match(css, /\.oik-home #contact\s*\{[^}]*color: hsl\(var\(--card-foreground\)\)/);
   assert.match(read('components/site-footer.tsx'), /bg-brand-surface text-brand-foreground/);
-  assert.match(read('app/layout.tsx'), /themeColor: '#e9f7ed'/);
+  assert.match(read('app/layout.tsx'), /themeColor: '#f0fdf4'/);
   assert.match(read('components/ui/button.tsx'), /default: 'border border-primary bg-brand text-brand-foreground/);
   assert.match(read('components/property-search-autocomplete.tsx'), /bg-brand text-brand-foreground/);
   assert.doesNotMatch(read('components/property-card.tsx'), /bg-sky-|from-black|bg-foreground/);
@@ -61,7 +64,7 @@ test('ordinary public and dashboard surfaces retain the lime and white theme', (
 
 test('landing and oil palm image heroes have a flat dark green left half with no gradient or right overlay', () => {
   const split = css.match(/\.oik-hero-overlay--split\s*\{([^}]+)\}/)[1];
-  assert.match(split, /background-color:\s*rgb\(0 100 0 \/ \.65\);/);
+  assert.match(split, /background-color:\s*hsl\(var\(--brand-deep\) \/ \.65\);/);
   assert.doesNotMatch(split, /gradient|background-image/);
   for (const path of ['components/hero-video-slider.tsx','app/oil-palm-investment/page.tsx']) {
     const source = read(path);
@@ -74,10 +77,10 @@ test('landing and oil palm image heroes have a flat dark green left half with no
 test('the Team hero retains its existing gradient and transparent right half', () => {
   const overlay = css.match(/\.oik-hero-overlay\s*\{([^}]+)\}/)[1];
   assert.match(overlay, /linear-gradient\(to right,/);
-  assert.match(overlay, /rgb\(0 100 0 \/ \.95\) 0%/);
-  assert.match(overlay, /rgb\(0 100 0 \/ \.9\) 30%/);
-  assert.match(overlay, /rgb\(0 100 0 \/ \.75\) 40%/);
-  assert.match(overlay, /rgb\(0 100 0 \/ 0\) 50%,\s*transparent 100%/);
+  assert.match(overlay, /hsl\(var\(--brand-deep\) \/ \.95\) 0%/);
+  assert.match(overlay, /hsl\(var\(--brand-deep\) \/ \.9\) 30%/);
+  assert.match(overlay, /hsl\(var\(--brand-deep\) \/ \.75\) 40%/);
+  assert.match(overlay, /hsl\(var\(--brand-deep\) \/ 0\) 50%,\s*transparent 100%/);
   const team = read('app/team/page.tsx');
   assert.match(team, /oik-hero-overlay pointer-events-none absolute inset-0/);
   assert.doesNotMatch(team, /oik-hero-overlay--split/);
@@ -85,13 +88,14 @@ test('the Team hero retains its existing gradient and transparent right half', (
 });
 
 test('image and video heroes retain white copy and dark-green next sections', () => {
-  assert.match(css, /\.oik-post-hero \{ background-color: #006400; color: #fff; \}/);
-  assert.ok(contrast([1,1,1], [0,100/255,0]) >= 4.5);
+  assert.match(css, /\.oik-post-hero \{ background-color: hsl\(var\(--brand-deep\)\); color: #fff; \}/);
+  assert.ok(contrast([1,1,1], rgb(root, 'brand-deep')) >= 4.5);
   for (const path of ['components/hero-video-slider.tsx','app/team/page.tsx','app/oil-palm-investment/page.tsx']) {
     const source = read(path);
     assert.match(source, /oik-media-hero/);
     assert.match(source, /oik-hero-overlay(?:--split)? pointer-events-none absolute/);
     assert.match(source, /oik-hero-copy/);
+    assert.doesNotMatch(source, /(?:text|border|bg)-lime-/);
     assert.doesNotMatch(source, /bg-brand-surface\/(?:90|95)|opacity-60|opacity-75/);
   }
   assert.match(read('app/page.tsx'), /<HeroVideoSlider \/>\s*\{\/\* Stats \*\/\}\s*<section className="oik-post-hero/);

@@ -158,12 +158,12 @@ export default function HeroVideoSlider() {
           aria-live={rotationPaused ? 'polite' : 'off'}
           aria-atomic="true"
         >
-          <p className="hero-reveal mb-4 inline-flex items-center gap-2 border-l border-lime-200 pl-4 text-sm tracking-wide text-white">
-            <MapPin className="h-4 w-4 text-lime-200" /> {activeSlide.location}
+          <p className="hero-reveal mb-4 inline-flex items-center gap-2 border-l border-secondary pl-4 text-sm tracking-wide text-white">
+            <MapPin className="h-4 w-4 text-secondary" /> {activeSlide.location}
           </p>
           <h1 className="hero-reveal-title font-display text-4xl font-medium leading-[1.12] sm:text-6xl lg:text-7xl">
             {activeSlide.title}{' '}
-            <span className="text-lime-200">{activeSlide.highlight}</span>
+            <span className="text-secondary">{activeSlide.highlight}</span>
           </h1>
           <p className="hero-reveal hero-reveal-description mt-6 max-w-xl text-lg leading-relaxed text-white">
             {activeSlide.description}
@@ -242,7 +242,7 @@ export default function HeroVideoSlider() {
       <a
         href="#featured-properties"
         aria-label="Scroll to featured properties"
-        className="absolute bottom-7 left-1/2 z-10 hidden -translate-x-1/2 rounded-full border border-primary bg-white p-2 text-primary transition hover:bg-brand lg:block"
+        className="absolute bottom-7 left-1/2 z-10 hidden -translate-x-1/2 rounded-full border border-primary bg-white p-2 text-primary transition hover:bg-brand hover:text-brand-foreground lg:block"
       >
         <ArrowDown className="h-5 w-5" />
       </a>
