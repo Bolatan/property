@@ -34,7 +34,7 @@ export default function FrequentlyAskedQuestionsPage() {
                       {COMPANY_FAQ_GROUPS.map(group => (
                         <li key={group.id}>
                           <a href={`#${group.id}`} className="flex items-center justify-between gap-3 rounded-lg px-3 py-3 text-sm font-medium transition hover:bg-brand-surface hover:text-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">
-                            {group.title}<ArrowRight aria-hidden="true" strokeWidth={3} className="h-4 w-4 shrink-0 text-primary" />
+                            {group.title}<ArrowRight aria-hidden="true" strokeWidth={3} className="h-5 w-5 shrink-0 text-primary" />
                           </a>
                         </li>
                       ))}
