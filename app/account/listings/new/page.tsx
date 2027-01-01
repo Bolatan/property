@@ -20,7 +20,6 @@ export default function NewListingPage() {
     const form = new FormData(event.currentTarget);
     const body = Object.fromEntries(form.entries());
     body.price = Number(body.price) as unknown as FormDataEntryValue;
-    body.areaSqm = Number(body.areaSqm) as unknown as FormDataEntryValue;
     body.bedrooms = Number(body.bedrooms || 0) as unknown as FormDataEntryValue;
     body.bathrooms = Number(body.bathrooms || 0) as unknown as FormDataEntryValue;
     try {
@@ -37,7 +36,7 @@ export default function NewListingPage() {
     <div className="space-y-2"><Label htmlFor="location">Area / city</Label><Input id="location" name="location" required /></div><StateLgaFields required />
     <div className="space-y-2"><Label htmlFor="type">Property category</Label><select id="type" name="type" className="h-10 w-full rounded-md border border-input bg-background px-3 text-sm">{PROPERTY_CATEGORIES.map(category => <option key={category} value={category}>{propertyCategoryLabel(category)}</option>)}</select></div><div className="space-y-2"><Label htmlFor="status">Transaction type</Label><select id="status" name="status" className="h-10 w-full rounded-md border border-input bg-background px-3 text-sm"><option value="for-sale">For sale</option><option value="rent">For rent / lease</option></select></div>
     <div className="space-y-2"><Label htmlFor="price">Price (NGN)</Label><Input id="price" name="price" type="number" min="1" required /></div><div className="space-y-2"><Label htmlFor="priceLabel">Price note (optional)</Label><Input id="priceLabel" name="priceLabel" placeholder="per year" /></div>
-    <div className="space-y-2"><Label htmlFor="areaSqm">Area (m²)</Label><Input id="areaSqm" name="areaSqm" type="number" min="1" required /></div><div className="space-y-2"><Label htmlFor="image">Image URL</Label><Input id="image" name="image" type="url" required placeholder="https://…" /></div>
+    <div className="space-y-2"><Label htmlFor="image">Image URL</Label><Input id="image" name="image" type="url" required placeholder="https://…" /></div>
     <div className="space-y-2"><Label htmlFor="bedrooms">Bedrooms</Label><Input id="bedrooms" name="bedrooms" type="number" min="0" defaultValue="0" /></div><div className="space-y-2"><Label htmlFor="bathrooms">Bathrooms</Label><Input id="bathrooms" name="bathrooms" type="number" min="0" defaultValue="0" /></div>
     <div className="space-y-2 sm:col-span-2"><Label htmlFor="description">Description</Label><textarea id="description" name="description" required maxLength={4000} rows={5} className="w-full rounded-md border border-input bg-background px-3 py-2 text-sm" /></div>
     {error && <p role="alert" className="sm:col-span-2 rounded-lg bg-error/10 px-4 py-3 text-sm text-error">{error}</p>}

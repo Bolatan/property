@@ -5,6 +5,7 @@ import { AlertTriangle, CheckCircle2, FileDown, LoaderCircle, X } from 'lucide-r
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { normalizePropertyType } from '@/lib/property-types';
+import { PROPERTY_VARIANT_FIELDS, MAX_PROPERTY_VARIANTS } from '@/lib/property-variants';
 
 type CsvRecord = { lineNumber: number; property: Record<string, unknown> };
 type ImportMode = 'skip' | 'update';
@@ -16,7 +17,7 @@ const CSV_COLUMNS = [
   'bedrooms', 'bqRooms', 'bathrooms', 'parkingSpaces', 'areaSqm', 'image', 'images', 'virtualTourUrl',
   'description', 'featured',
 ] as const;
-const REQUIRED_COLUMNS = ['title', 'location', 'state', 'type', 'status', 'price', 'areaSqm', 'description'];
+const REQUIRED_COLUMNS = ['title', 'location', 'state', 'type', 'status', 'price', 'description'];
 const MAX_FILE_BYTES = 1_000_000;
 const MAX_ROWS = 200;
 
@@ -114,6 +115,27 @@ export function parseCsv(text: string): CsvRecord[] {
     if (cells.length > columns.length) throw new Error(`Row on line ${lineNumber} has more values than the header row.`);
     const raw: Record<string, string> = {};
     columns.forEach((column, index) => { raw[column] = (cells[index] || '').trim(); });
+    // Plus-separated attribute values are positional variants of one listing.
+    const variableValues = PROPERTY_VARIANT_FIELDS.flatMap(key => {
+      const value = raw[key];
+      return value?.includes('+') ? [{ key, parts: value.split('+').map(part => part.trim()) }] : [];
+    });
+    const count = variableValues[0]?.parts.length || 0;
+    if (count > MAX_PROPERTY_VARIANTS || variableValues.some(({parts}) => parts.length !== count || parts.some(part => !part))) {
+      throw new Error(`Line ${lineNumber}: use 2–${MAX_PROPERTY_VARIANTS} non-blank options with the same number of + separated values in each variable field.`);
+    }
+    for (const key of ['title', 'location', 'state', 'lga', 'type', 'status', 'listingStatus', 'featured']) {
+      if (raw[key]?.includes('+')) throw new Error(`Line ${lineNumber}: ${key} must be shared by all options of a variable property.`);
+    }
+    const parseVariant = (key: string, value: string): unknown => {
+      if (key === 'bqRooms') return /^\d+$/.test(value) && Number.isSafeInteger(Number(value)) ? Number(value) : value;
+      if (['price', 'bedrooms', 'bathrooms', 'parkingSpaces', 'areaSqm'].includes(key)) {
+        const numeric = Number(value.replaceAll(',', ''));
+        return Number.isFinite(numeric) ? numeric : value;
+      }
+      return value;
+    };
+    for (const { key, parts } of variableValues) raw[key] = parts[0];
     const number = (column: string, fallback?: number) => {
       const value = raw[column]?.trim() || '';
       if (!value && fallback !== undefined) return fallback;
@@ -132,11 +154,15 @@ export function parseCsv(text: string): CsvRecord[] {
       type: normalizePropertyType(raw.type) ?? (raw.type || '').toLowerCase(),
       status: (raw.status || '').toLowerCase(),
       price: number('price'),
-      areaSqm: number('areaSqm'),
       ...(raw.image ? { image: raw.image } : {}),
       description: raw.description || '',
     };
     // Blank optional values are omitted so updates preserve existing values.
+    // Keep invalid non-empty area text intact so JSON serialization cannot turn NaN into a blank area.
+    if (raw.areaSqm) {
+      const area = number('areaSqm');
+      property.areaSqm = Number.isFinite(area) ? area : raw.areaSqm;
+    }
     if (raw.listingStatus) property.listingStatus = raw.listingStatus.toLowerCase();
     for (const key of ['bedrooms', 'bathrooms', 'parkingSpaces']) {
       if (raw[key]) property[key] = number(key);
@@ -150,6 +176,9 @@ export function parseCsv(text: string): CsvRecord[] {
     if (raw.featured) property.featured = featured;
     if (raw.priceLabel) property.priceLabel = raw.priceLabel;
     if (raw.virtualTourUrl) property.virtualTourUrl = raw.virtualTourUrl;
+    if (count) property.variants = Array.from({ length: count }, (_, index) =>
+      Object.fromEntries(variableValues.map(({ key, parts }) => [key, parseVariant(key, parts[index])]))
+    );
     return { lineNumber, property };
   });
 }
@@ -268,7 +297,7 @@ export default function AdminPropertyCsvImport({ onClose, onImported }: { onClos
     </div>
 
     <div className="mt-5 flex flex-col gap-4 rounded-xl border bg-muted/30 p-4 sm:flex-row sm:items-end sm:justify-between">
-      <div className="min-w-0 flex-1"><label htmlFor="property-csv-file" className="text-sm font-medium">Choose a property CSV</label><Input ref={inputRef} id="property-csv-file" className="mt-2" type="file" accept=".csv,text/csv" disabled={isWorking} onChange={(event) => void selectFile(event.currentTarget.files?.[0])} /><p className="mt-2 text-sm leading-relaxed text-muted-foreground">Required: title, location, state, type, status, price, areaSqm, description. Optional lga must belong to the supplied state. Categories: house/plot/flat/commercial (legacy land/apartment accepted); status: for-sale/rent/lease. Use plain numbers for price and area. The image column can be omitted or left blank; supplied URLs must be HTTPS or site-relative paths. A new listing without a cover uses the first gallery image, if available, or a published placeholder; you can upload photos later. For new listings, optional numbers default to 0 except bqRooms, which is unspecified when blank. Use 0 for no BQ, or a whole number up to 1000. listingStatus defaults to available; explicitly selected statuses are preserved. Blank optional cells preserve existing values on update. featured accepts true/false or yes/no. Separate gallery image URLs with |.</p></div>
+      <div className="min-w-0 flex-1"><label htmlFor="property-csv-file" className="text-sm font-medium">Choose a property CSV</label><Input ref={inputRef} id="property-csv-file" className="mt-2" type="file" accept=".csv,text/csv" disabled={isWorking} onChange={(event) => void selectFile(event.currentTarget.files?.[0])} /><p className="mt-2 text-sm leading-relaxed text-muted-foreground">Required: title, location, state, type, status, price, description. areaSqm is optional: omit the column or leave a cell blank. If supplied, use a positive number in square metres. A blank area preserves the existing value on update; area is not displayed on the website. Optional lga must belong to the supplied state. Categories: house/plot/flat/commercial (legacy land/apartment accepted); status: for-sale/rent/lease. Use plain numbers for price and area. The image column can be omitted or left blank; supplied URLs must be HTTPS or site-relative paths. A new listing without a cover uses the first gallery image, if available, or a published placeholder; you can upload photos later. For new listings, optional counts default to 0 except bqRooms, which is unspecified when blank. Use 0 for no BQ, or a whole number up to 1000. listingStatus defaults to available; explicitly selected statuses are preserved. Blank optional cells preserve existing values on update. featured accepts true/false or yes/no. Use + to create options for price, priceLabel, beds, BQ, baths, parking, optional area or description. Match multi-value fields by position; single values apply to all options. Title, location, category, availability and cover are shared. Separate gallery image URLs with |.</p></div>
       <a href="/property-import-template.csv" download className="inline-flex min-h-10 shrink-0 items-center justify-center gap-2 rounded-md border border-input bg-background px-4 py-2 text-sm font-medium text-foreground transition-colors hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2"><FileDown aria-hidden="true" size={16} /> Download CSV template</a>
     </div>
 
@@ -292,7 +321,7 @@ export default function AdminPropertyCsvImport({ onClose, onImported }: { onClos
       <div className="mt-4 overflow-x-auto rounded-lg border">
         <table className="w-full min-w-[64rem] text-left text-sm">
           <caption className="sr-only">CSV property import preview and validation results</caption>
-          <thead className="bg-muted/60 text-xs uppercase tracking-wide text-muted-foreground"><tr><th scope="col" className="px-3 py-3">CSV row</th><th scope="col" className="px-3 py-3">Title</th><th scope="col" className="px-3 py-3">Location</th><th scope="col" className="px-3 py-3">Type / status</th><th scope="col" className="px-3 py-3">Price</th><th scope="col" className="px-3 py-3">BQ rooms</th><th scope="col" className="px-3 py-3">Result</th></tr></thead>
+          <thead className="bg-muted/60 text-xs uppercase tracking-wide text-muted-foreground"><tr><th scope="col" className="px-3 py-3">CSV row</th><th scope="col" className="px-3 py-3">Title</th><th scope="col" className="px-3 py-3">Location</th><th scope="col" className="px-3 py-3">Type / status</th><th scope="col" className="px-3 py-3">Price</th><th scope="col" className="px-3 py-3">BQ rooms</th><th scope="col" className="px-3 py-3">Options</th><th scope="col" className="px-3 py-3">Result</th></tr></thead>
           <tbody className="divide-y">
             {rows.map((row, index) => {
               const result = results?.find((item) => item.lineNumber === row.lineNumber);
@@ -308,6 +337,7 @@ export default function AdminPropertyCsvImport({ onClose, onImported }: { onClos
                 <td className="whitespace-nowrap px-3 py-3 capitalize">{displayValue(property.type)} · {displayValue(property.status)}</td>
                 <td className="whitespace-nowrap px-3 py-3">{displayPrice(property.price)}{property.priceLabel ? ` ${displayValue(property.priceLabel)}` : ''}</td>
                 <td className="whitespace-nowrap px-3 py-3">{displayValue(property.bqRooms)}</td>
+                <td className="whitespace-nowrap px-3 py-3">{Array.isArray(property.variants) ? <details><summary className="cursor-pointer font-medium">{property.variants.length} options</summary><ul className="mt-2 space-y-1 text-xs">{property.variants.map((option, index) => <li key={index}>Option {index + 1}: {displayPrice(option.price ?? property.price)}{option.priceLabel ? ` ${displayValue(option.priceLabel)}` : ''}{option.bedrooms != null ? ` · ${displayValue(option.bedrooms)} beds` : ''}{option.bqRooms != null ? ` · ${displayValue(option.bqRooms)} BQ` : ''}{option.bathrooms != null ? ` · ${displayValue(option.bathrooms)} baths` : ''}{option.parkingSpaces != null ? ` · ${displayValue(option.parkingSpaces)} parking` : ''}</li>)}</ul></details> : 'Single'}</td>
                 <td className="min-w-56 px-3 py-3">
                   <span className={`inline-flex items-center gap-1.5 font-medium ${isImported ? 'text-primary' : hasRowError ? 'text-destructive' : duplicate ? 'text-amber-700' : 'text-muted-foreground'}`}>
                     {isImported ? <CheckCircle2 aria-hidden="true" size={16} /> : hasRowError || duplicate ? <AlertTriangle aria-hidden="true" size={16} /> : results ? <CheckCircle2 aria-hidden="true" size={16} /> : isWorking ? <LoaderCircle aria-hidden="true" size={16} className="animate-spin" /> : <AlertTriangle aria-hidden="true" size={16} />}
