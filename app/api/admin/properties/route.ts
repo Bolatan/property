@@ -1,5 +1,5 @@
 import { canManageBusiness, newListingVerification } from '@/lib/business-permissions';
-import { listingCreated, syncPropertyListing } from '@/lib/crm-property-sync';
+import { listingCreated, syncPropertyListing, crmListingNeedsSync } from '@/lib/crm-property-sync';
 import { randomUUID } from 'crypto';
 import { NextRequest, NextResponse } from 'next/server';
 import { AuditEvents, Properties } from '@/lib/models';
@@ -26,7 +26,7 @@ export async function GET(request: NextRequest) {
   try {
     await ensureSeededProperties();
     const documents = await (await Properties()).find({}).sort({ listingId: 1 }).toArray();
-    const properties = documents.map((document) => ({ ...document, _id: String(document._id) }));
+    const properties = documents.map((document) => ({ ...document, crmListingPending: crmListingNeedsSync(document), _id: String(document._id) }));
     return NextResponse.json({ properties, role: result.auth!.user.role });
   } catch (error) {
     console.error('Admin properties load failed', error);
