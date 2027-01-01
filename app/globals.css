@@ -142,6 +142,9 @@
     hsl(var(--brand-deep) / 0) 50%,
     transparent 100%);
 }
+.oik-hero-overlay--uniform {
+  background-color: hsl(var(--brand-deep) / .75);
+}
 .oik-hero-overlay--split {
   background-color: hsl(var(--brand-deep) / .65);
 }

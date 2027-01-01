@@ -39,10 +39,10 @@ test('header and footer retain main navigation and contact integration', () => {
 });
 
 
-test('official Services and FAQ pages are linked under About on desktop and mobile and in the Company footer', () => {
+test('local Services and FAQ pages are linked under About on desktop and mobile and in the Company footer', () => {
   const links = read('lib/company-navigation.ts');
-  assert.match(links, /href: 'https:\/\/oikinvestment\.com\/services', label: 'Services'/);
-  assert.match(links, /href: 'https:\/\/oikinvestment\.com\/frequently-asked-questions', label: 'Frequently Asked Questions'/);
+  assert.match(links, /href: '\/services', label: 'Services'/);
+  assert.match(links, /href: '\/frequently-asked-questions', label: 'Frequently Asked Questions'/);
   const header = read('components/site-header.tsx');
   const footer = read('components/site-footer.tsx');
   assert.match(header, /const aboutSublinks = \[\s*\{ href: '\/team'[^}]+\},\s*\.\.\.COMPANY_ABOUT_LINKS,/);

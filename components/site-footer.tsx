@@ -31,7 +31,7 @@ export default function SiteFooter() {
             <ul className="mt-4 space-y-3 text-sm text-muted-foreground">
               <li><Link className="transition hover:text-accent" href="/#about">About OiK</Link></li>
               {COMPANY_ABOUT_LINKS.map((link) => (
-                <li key={link.href}><a className="transition hover:text-accent" href={link.href}>{link.label}</a></li>
+                <li key={link.href}><Link className="transition hover:text-accent" href={link.href}>{link.label}</Link></li>
               ))}
               <li><Link className="transition hover:text-accent" href="/#contact">Contact</Link></li>
               <li><Link className="transition hover:text-accent" href="/account">Account</Link></li>

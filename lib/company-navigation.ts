@@ -1,5 +1,5 @@
-// Use the official company pages rather than maintaining duplicate copies.
+// Company information is served natively by the property application.
 export const COMPANY_ABOUT_LINKS = [
-  { href: 'https://oikinvestment.com/services', label: 'Services' },
-  { href: 'https://oikinvestment.com/frequently-asked-questions', label: 'Frequently Asked Questions' },
+  { href: '/services', label: 'Services' },
+  { href: '/frequently-asked-questions', label: 'Frequently Asked Questions' },
 ] as const;
