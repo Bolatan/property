@@ -27,7 +27,13 @@ test('published team CMS entries have six real profiles with local portraits', a
 test('team portrait frames fit entire photographs without cropping or stretching', async () => {
   const page = await readFile(new URL('../app/team/page.tsx', import.meta.url), 'utf8');
   const card = page.slice(page.indexOf('function ProfileCard'), page.indexOf('const groups'));
-  assert.match(card, /aspect-\[4\/3\]/);
-  assert.match(card, /<img[^>]+className="[^"]*h-full w-full[^"]*object-contain object-center"/);
+  assert.match(card, /aspect-\[4\/3\] w-full shrink-0[^"]*overflow-hidden/);
+  assert.match(card, /<img[^>]+className="[^"]*h-full w-full bg-card p-3 object-contain object-center sm:p-4"/);
   assert.doesNotMatch(card, /object-cover/);
+});
+
+test('team portraits that were clipped in the downloaded thumbnails use the uncropped source versions', async () => {
+  const entries = (await cms.getEntries('team')).map(entry => entry.data);
+  assert.equal(entries.find(person => person.name === 'Mayowa Fagite').photo, '/staff/mayowa-fagite-full.jpg');
+  assert.equal(entries.find(person => person.name === 'Omolabake Popoola').photo, '/staff/omolabake-popoola-full.jpg');
 });
