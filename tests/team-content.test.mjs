@@ -30,7 +30,7 @@ test('team portrait frames preserve aspect ratio and contain the visible subject
   assert.match(card, /aspect-\[4\/3\] w-full shrink-0[^"]*overflow-hidden/);
   assert.match(card, /<img[^>]+className=\{\x60[^\x60]*absolute block object-contain/);
   assert.ok(card.includes("person.staffPortrait ? 'bg-[#bbbbbb]' : 'bg-card'"));
-  assert.ok(card.includes("person.photoCompact ? 'bottom-0 -left-[9.5%] h-[108%] w-[119%] max-w-none object-bottom p-0' : 'inset-0 h-full w-full object-center p-3 sm:p-4'"));
+  assert.ok(card.includes("person.photoCompact ? 'bottom-[max(0.75rem,calc(5.5556%_+_0.5rem))] sm:bottom-[max(1rem,calc(5.5556%_+_0.6666667rem))] -left-[9.5%] h-[108%] w-[119%] max-w-none object-bottom p-0' : 'inset-0 h-full w-full object-center p-3 sm:p-4'"));
   assert.doesNotMatch(card, /object-cover/);
 });
 
