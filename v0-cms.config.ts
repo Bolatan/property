@@ -13,7 +13,6 @@ export default defineConfig({
         bio: fields.textarea(),
         photo: fields.image().optional(),
         photoCompact: z.boolean().optional().default(false),
-        photoLift: z.number().int().min(0).max(30).default(0),
         email: fields.email().optional(),
         phone: z.string().optional(),
         linkedin: fields.url().optional(),
