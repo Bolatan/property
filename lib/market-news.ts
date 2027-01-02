@@ -1,4 +1,5 @@
 import { SaxesParser } from 'saxes';
+import { publisherFetch } from './publisher-fetch';
 import { articlePreviewImage, embeddedStoryImage, storyImageUrl } from './market-news-images';
 import { NEWS_MAX_STALE_MS, NEWS_REFRESH_MS, NEWS_RETRY_MS, type MarketArticle, type MarketNews } from './market-news-types';
 
@@ -18,7 +19,7 @@ const MAX_FEED_BYTES = 512_000;
 const MAX_AGE_MS = 14 * 24 * 60 * 60 * 1000;
 const TIMEOUT_MS = 6500;
 const MAX_FEED_REDIRECTS = 2;
-const TOPIC = /\b(?:real[\s-]+estate|housing|(?:buy(?:ing)?|sell(?:ing)?|rent(?:ing)?|furnish(?:ing)?|build(?:ing)?|affordable)\b.{0,60}\bapartments?|apartments?\s+(?:for sale|for rent|prices?|costs?|market|development)|homes?\s+(?:priced|prices?|sales|for sale|ownership)|mortgages?|home[\s-]?ownership|property\s+(?:market|prices?|development|developers?|investment|sector|sales|rental|tax|rights|firms?|industry|regulation)|land\s+(?:titles?|ownership|allocation|registry|registration|acquisition)|tenancy|landlords?|tenants?|rent(?:al)?\s+(?:market|housing|prices?|costs?|increases?)|residential\s+(?:estate|development|property)|estate\s+developers?|building\s+permits?)\b/i;
+const TOPIC = /\b(?:real[\s-]+estate|housing|(?:construction|development|delivery|building)\s+(?:of\s+)?(?:\d[\d,]*\s+)?(?:houses|homes|housing\s+units)|(?:new|affordable|student)\s+(?:hostels?|accommodation)|(?:buy(?:ing)?|sell(?:ing)?|rent(?:ing)?|furnish(?:ing)?|build(?:ing)?|affordable)\b.{0,60}\bapartments?|apartments?\s+(?:for sale|for rent|prices?|costs?|market|development)|homes?\s+(?:priced|prices?|sales|for sale|ownership)|mortgages?|home[\s-]?ownership|property\s+(?:market|prices?|development|developers?|investment|sector|sales|rental|tax|rights|firms?|industry|regulation)|land\s+(?:titles?|ownership|allocation|registry|registration|acquisition)|tenancy|landlords?|tenants?|rent(?:al)?\s+(?:market|housing|prices?|costs?|increases?)|residential\s+(?:estate|development|property)|estate\s+developers?|building\s+permits?)\b/i;
 const LOCAL = /\b(?:Nigeria(?:n|ns)?|Abia|Adamawa|Akwa Ibom|Anambra|Bauchi|Bayelsa|Benue|Borno|Cross River|Delta State|Ebonyi|Edo|Ekiti|Enugu|Gombe|Imo|Jigawa|Kaduna|Kano|Katsina|Kebbi|Kogi|Kwara|Lagos|Nasarawa|Niger State|Ogun|Ondo|Osun|Oyo|Plateau State|Rivers State|Sokoto|Taraba|Yobe|Zamfara|Abuja|FCT|Ibadan|Abeokuta|Lekki|Ikoyi|Ajah|Port Harcourt|Federal Housing Authority|Federal Mortgage Bank)\b/i;
 const FOREIGN = /\b(?:Egypt|Ghana|Kenya|South Africa|Morocco|Saudi Arabia|Makkah|Dubai|United Arab Emirates|London|United Kingdom|United States|Malaysia|Canada|Australia|China|India)\b/i;
 
@@ -136,7 +137,7 @@ export function selectMarketArticles(articles: MarketArticle[]): MarketArticle[]
   return result;
 }
 
-export async function fetchMarketFeed(source: FeedSource, now: number, request: typeof fetch = fetch): Promise<MarketArticle[]> {
+export async function fetchMarketFeed(source: FeedSource, now: number, request: typeof fetch = publisherFetch): Promise<MarketArticle[]> {
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), TIMEOUT_MS);
   try {
@@ -157,7 +158,11 @@ export async function fetchMarketFeed(source: FeedSource, now: number, request: 
       if (!location || redirects >= MAX_FEED_REDIRECTS) throw new Error('RSS redirect limit or missing location');
       url = new URL(location, url);
     }
-    if (!response.ok || !response.body || Number(response.headers.get('content-length')) > MAX_FEED_BYTES) throw new Error('RSS unavailable');
+    if (!response.ok) { void response.body?.cancel().catch(() => {}); throw new Error('RSS HTTP ' + response.status); }
+    if (!response.body) throw new Error('RSS missing response body');
+    if (Number(response.headers.get('content-length')) > MAX_FEED_BYTES) {
+      void response.body.cancel().catch(() => {}); throw new Error('RSS feed too large');
+    }
     const reader = response.body.getReader();
     const decoder = new TextDecoder('utf-8', { fatal: true });
     let size = 0;
@@ -171,13 +176,13 @@ export async function fetchMarketFeed(source: FeedSource, now: number, request: 
         xml += decoder.decode(value, { stream: true });
       }
       xml += decoder.decode();
-    } finally { reader.releaseLock(); }
+    } finally { void reader.cancel().catch(() => {}); reader.releaseLock(); }
     return parseMarketFeed(xml, source, now);
   } finally { clearTimeout(timer); }
 }
 
 // Only look up missing images for the three selected stories, not every feed entry.
-export async function fetchStoryPreview(article: MarketArticle, source: FeedSource, request: typeof fetch = fetch): Promise<string | undefined> {
+export async function fetchStoryPreview(article: MarketArticle, source: FeedSource, request: typeof fetch = publisherFetch): Promise<string | undefined> {
   const url = canonicalArticleUrl(article.url, source);
   if (!url) return;
   const controller = new AbortController();
@@ -236,8 +241,11 @@ export function createMarketNewsLoader(
     if (pending) return pending;
     pending = (async () => {
       const outcomes = await Promise.allSettled(sources.map(source => readFeed(source, now)));
-      const failed = sources.filter((_, index) => outcomes[index].status === 'rejected');
-      if (failed.length) console.warn('Market news: RSS feeds unavailable', failed.map(source => source.url));
+      const failed = outcomes.flatMap((outcome, index) => outcome.status === 'rejected'
+        ? [{ host: new URL(sources[index].url).hostname, reason: String(outcome.reason instanceof Error ? outcome.reason.message : outcome.reason).slice(0, 180) }]
+        : []);
+      if (failed.length) console.warn('Market news: RSS feeds unavailable', failed);
+      if (outcomes.every(outcome => outcome.status === 'rejected')) console.warn('Market news: every publisher request failed');
       const articles = selectMarketArticles(outcomes.flatMap(outcome => outcome.status === 'fulfilled' ? outcome.value : []));
       if (articles.length) {
         const enriched = await enrich(articles, sources).catch(() => articles);

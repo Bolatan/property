@@ -177,7 +177,7 @@ test('RSS follows limited same-publisher HTTPS redirects and rejects unsafe dest
   assert.equal(loops, 3);
 });
 
-test('newly published headlines replace older ones after cache expiry and failures retry in one minute', async () => {
+test('newly published headlines replace older ones after cache expiry and failures retry after the configured backoff', async () => {
   let time = now, calls = 0, fail = false;
   let xml = rss(item('Lagos housing first story', 'first'));
   const loader = createMarketNewsLoader([source], async (_, timestamp) => {
@@ -205,4 +205,15 @@ test('newly published headlines replace older ones after cache expiry and failur
   time++;
   assert.equal((await loader()).status, 'fresh');
   assert.equal(calls, 4);
+});
+
+
+test('housing construction headlines with clear local geography pass, unlike unrelated events', () => {
+  const result = parseMarketFeed(rss(
+    item('Adamawa Begins Construction of 108 Houses', 'adamawa'),
+    item('New student accommodation for Nigeria', 'students'),
+    item('Lagos football news', 'sport'),
+    item('Construction of 100 houses in London', 'foreign')
+  ), source, now);
+  assert.deepEqual(result.map(article => article.url), [base + 'adamawa', base + 'students']);
 });
