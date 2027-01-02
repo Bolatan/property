@@ -3,7 +3,7 @@
 import { useEffect, useMemo, useRef, useState, type FormEvent } from 'react';
 import Link from 'next/link';
 import useSWR from 'swr';
-import { ArrowLeft, Check, Pencil, Plus, Search, Trash2, Upload, X } from 'lucide-react';
+import { ArrowLeft, Check, Pencil, Plus, Search, Star, Trash2, Upload, X } from 'lucide-react';
 import SiteHeader from '@/components/site-header';
 import SiteFooter from '@/components/site-footer';
 import AdminPropertyMedia from '@/components/admin-property-media';
@@ -56,6 +56,7 @@ export default function AdminProperties() {
   const properties = data?.properties || [];
   const isAdmin = data?.role === 'admin';
   const [mode, setMode] = useState<PropertyFormMode>(null);
+  const [formFeatured, setFormFeatured] = useState(false);
   const variantLocked = (field: PropertyVariantField) => !!mode && mode !== 'new' && variantFields(mode.variants).includes(field);
   const editFormRef = useRef<HTMLElement>(null);
   const [editScrollRequest, setEditScrollRequest] = useState(0);
@@ -230,6 +231,34 @@ export default function AdminProperties() {
     }
   }
 
+  async function toggleFeatured(property: ManagedProperty) {
+    if (busy || mediaBusy) return;
+    setBusy(true);
+    setNotice('');
+    setActionError('');
+    const featured = !property.featured;
+    try {
+      const response = await fetch(`/api/admin/properties/${encodeURIComponent(property.listingId || property._id)}/featured`, {
+        method: 'PATCH', headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ featured }),
+      });
+      const result = await response.json();
+      if (!response.ok || !result.ok) throw new Error(result.error || 'Unable to change featured status.');
+      // Update the row immediately and keep any open editor in sync without
+      // discarding its unsaved fields.
+      await mutate(current => current ? { ...current, properties: current.properties.map(row => row._id === property._id ? { ...row, featured: result.featured, crmListingPending: !result.crmSynced } : row) } : current, { revalidate: false });
+      if (mode && mode !== 'new' && mode._id === property._id) {
+        setFormFeatured(result.featured);
+        setMode(current => current && current !== 'new' && current._id === property._id ? { ...current, featured: result.featured } : current);
+      }
+      setNotice(result.featured ? 'Property marked as featured.' : 'Property removed from featured.');
+      await mutate().catch(() => undefined);
+    } catch (error) {
+      setActionError(error instanceof Error ? error.message : 'Unable to change featured status.');
+      await mutate().catch(() => undefined);
+    } finally { setBusy(false); }
+  }
+
   async function deleteProperty(property: ManagedProperty) {
     const id = property.listingId || property._id;
     if (!window.confirm(`Delete “${property.title}”? This cannot be undone.`)) return;
@@ -254,6 +283,7 @@ export default function AdminProperties() {
     setNotice('');
     setActionError('');
     setSelectedPhotos([]); setCoverFile(null); setCoverUrl(property.image); setGalleryUrls((property.images || []).join('\n'));
+    setFormFeatured(!!property.featured);
     setMode(property);
     setEditScrollRequest(request => request + 1);
   }
@@ -263,6 +293,7 @@ export default function AdminProperties() {
     setNotice('');
     setActionError('');
     setSelectedPhotos([]); setCoverFile(null); setCoverUrl(''); setGalleryUrls('');
+    setFormFeatured(false);
     setMode('new');
   }
 
@@ -319,7 +350,7 @@ export default function AdminProperties() {
         <Field label="Virtual tour URL (optional)" id="virtualTourUrl"><Input id="virtualTourUrl" name="virtualTourUrl" maxLength={1000} defaultValue={mode !== 'new' && typeof mode.virtualTourUrl === 'string' ? mode.virtualTourUrl : ''} placeholder="https://… or /tours/property" /></Field>
         <Field label="Description" id="description"><textarea id="description" name="description" readOnly={variantLocked('description')} required maxLength={4000} rows={5} defaultValue={mode === 'new' ? '' : mode.description} className="rounded-md border border-input bg-background px-3 py-2 text-sm leading-relaxed" /></Field>
 
-        <label className="flex w-fit items-center gap-3 text-sm font-medium"><input type="checkbox" name="featured" defaultChecked={mode !== 'new' && mode.featured} className="size-4 accent-primary" /> Feature this property</label>
+        <label className="flex w-fit items-center gap-3 text-sm font-medium"><input type="checkbox" name="featured" checked={formFeatured} onChange={event => setFormFeatured(event.target.checked)} className="size-4 accent-primary" /> Feature this property</label>
         <div className="flex flex-wrap gap-3"><Button type="submit" disabled={busy || mediaBusy}><Check data-icon="inline-start" />{busy ? 'Saving…' : mode === 'new' ? 'Create property' : 'Save changes'}</Button><Button type="button" variant="outline" disabled={busy || mediaBusy} onClick={() => setMode(null)}>Cancel</Button></div>
         </fieldset>
       </form>
@@ -327,7 +358,7 @@ export default function AdminProperties() {
     </section>}
 
     <section className="mt-8" aria-labelledby="inventory-heading"><div className="flex flex-col gap-4 border-b pb-5 md:flex-row md:items-end md:justify-between"><div><h2 id="inventory-heading" className="font-display text-2xl font-semibold">Listings <span className="font-sans text-base font-normal text-muted-foreground">{visibleProperties.length}</span></h2><p className="mt-1 text-sm text-muted-foreground">Search by title, location, state, or listing ID.</p></div><div className="flex flex-col gap-3 sm:flex-row"><label className="relative"><span className="sr-only">Search properties</span><Search aria-hidden="true" size={16} className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-muted-foreground" /><Input value={query} onChange={(event) => setQuery(event.target.value)} placeholder="Search inventory" className="pl-9 sm:w-64" /></label><label><span className="sr-only">Filter by property category</span><select value={category} onChange={(event) => setCategory(event.target.value)} className="h-10 w-full rounded-md border border-input bg-background px-3 text-sm sm:w-40"><option value="all">All categories</option>{PROPERTY_CATEGORIES.map(category => <option key={category} value={category}>{propertyCategoryLabel(category)}</option>)}</select></label><label><span className="sr-only">Filter by listing status</span><select value={status} onChange={(event) => setStatus(event.target.value)} className="h-10 w-full rounded-md border border-input bg-background px-3 text-sm sm:w-48"><option value="all">All statuses</option><option value="available">Available</option><option value="pending">Pending</option><option value="draft">Draft</option><option value="sold">Sold</option><option value="rented">Rented</option><option value="withdrawn">Withdrawn</option><option value="suspended">Suspended</option></select></label></div></div>
-      {isLoading && !error ? <p className="py-12 text-center text-sm text-muted-foreground">Loading property inventory…</p> : visibleProperties.length === 0 ? <div className="py-16 text-center"><p className="font-medium">No properties found</p><p className="mt-1 text-sm text-muted-foreground">Try a different search or add a listing.</p></div> : <div className="mt-4 flex flex-col divide-y">{visibleProperties.map((property) => <article key={property._id} className="flex flex-col gap-4 py-5 sm:flex-row sm:items-center"><img src={property.image} alt="" className="h-28 w-full rounded-lg border bg-muted object-cover sm:w-40" /><div className="min-w-0 flex-1"><div className="flex flex-wrap items-center gap-2"><h3 className="truncate font-semibold">{property.title}</h3><span className="rounded-full bg-muted px-2.5 py-1 text-xs font-medium capitalize">{property.listingStatus || 'pending'}</span>{property.featured && <span className="rounded-full bg-primary/10 px-2.5 py-1 text-xs font-medium text-primary">Featured</span>}</div><p className="mt-1 text-sm text-muted-foreground">{property.location}{property.lga ? `, ${property.lga}` : ''}, {property.state} · {propertyCategoryLabel(property.type)} · {property.status}</p><p className="mt-2 font-semibold">{propertyPriceRange(property).display}{property.priceLabel && !variantFields(property.variants).includes('priceLabel') ? ` ${property.priceLabel}` : ''}{(property.variants?.length || 0)>1 ? <span className="ml-3 text-sm font-normal text-muted-foreground">{availableOptionIndices(property).length} of {property.variants!.length} options available</span> : property.bqRooms != null && <span className="ml-3 text-sm font-normal text-muted-foreground">{property.bqRooms} BQ</span>}</p><p className="mt-1 truncate text-xs text-muted-foreground">ID: {property.listingId || property._id} · CRM: {property.crmListingPending === false ? "Synced" : "Pending"}{property.crmListingAttemptedAt ? " · Last attempt " + new Date(property.crmListingAttemptedAt).toLocaleString() : ""}</p></div><div className="flex shrink-0 gap-2"><Button size="sm" variant="outline" disabled={busy || mediaBusy} onClick={() => startEditing(property)} aria-label={`Edit ${property.title}`}><Pencil data-icon="inline-start" />Edit</Button>{isAdmin && <Button size="sm" variant="destructive" disabled={busy || mediaBusy} onClick={() => deleteProperty(property)} aria-label={`Delete ${property.title}`}><Trash2 data-icon="inline-start" />Delete</Button>}</div></article>)}</div>}
+      {isLoading && !error ? <p className="py-12 text-center text-sm text-muted-foreground">Loading property inventory…</p> : visibleProperties.length === 0 ? <div className="py-16 text-center"><p className="font-medium">No properties found</p><p className="mt-1 text-sm text-muted-foreground">Try a different search or add a listing.</p></div> : <div className="mt-4 flex flex-col divide-y">{visibleProperties.map((property) => <article key={property._id} className="flex flex-col gap-4 py-5 sm:flex-row sm:items-center"><img src={property.image} alt="" className="h-28 w-full rounded-lg border bg-muted object-cover sm:w-40" /><div className="min-w-0 flex-1"><div className="flex flex-wrap items-center gap-2"><h3 className="truncate font-semibold">{property.title}</h3><span className="rounded-full bg-muted px-2.5 py-1 text-xs font-medium capitalize">{property.listingStatus || 'pending'}</span></div><p className="mt-1 text-sm text-muted-foreground">{property.location}{property.lga ? `, ${property.lga}` : ''}, {property.state} · {propertyCategoryLabel(property.type)} · {property.status}</p><p className="mt-2 font-semibold">{propertyPriceRange(property).display}{property.priceLabel && !variantFields(property.variants).includes('priceLabel') ? ` ${property.priceLabel}` : ''}{(property.variants?.length || 0)>1 ? <span className="ml-3 text-sm font-normal text-muted-foreground">{availableOptionIndices(property).length} of {property.variants!.length} options available</span> : property.bqRooms != null && <span className="ml-3 text-sm font-normal text-muted-foreground">{property.bqRooms} BQ</span>}</p><p className="mt-1 truncate text-xs text-muted-foreground">ID: {property.listingId || property._id} · CRM: {property.crmListingPending === false ? "Synced" : "Pending"}{property.crmListingAttemptedAt ? " · Last attempt " + new Date(property.crmListingAttemptedAt).toLocaleString() : ""}</p></div><div className="flex shrink-0 flex-wrap gap-2"><Button type="button" size="sm" variant={property.featured ? 'default' : 'outline'} aria-pressed={!!property.featured} aria-label={`Featured status of ${property.title}`} title={property.featured ? 'Remove from featured' : 'Mark as featured'} disabled={busy || mediaBusy} onClick={() => void toggleFeatured(property)}><Star data-icon="inline-start" className={property.featured ? 'fill-current' : ''} />{property.featured ? 'Featured' : 'Not featured'}</Button><Button size="sm" variant="outline" disabled={busy || mediaBusy} onClick={() => startEditing(property)} aria-label={`Edit ${property.title}`}><Pencil data-icon="inline-start" />Edit</Button>{isAdmin && <Button size="sm" variant="destructive" disabled={busy || mediaBusy} onClick={() => deleteProperty(property)} aria-label={`Delete ${property.title}`}><Trash2 data-icon="inline-start" />Delete</Button>}</div></article>)}</div>}
     </section>
   </main><SiteFooter /></div>;
 }
