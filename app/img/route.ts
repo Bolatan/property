@@ -12,8 +12,8 @@ const ALLOWED_HOSTS = new Set(['images.unsplash.com', 'images.pexels.com']);
 
 export async function GET(req: NextRequest) {
   const src = req.nextUrl.searchParams.get('src');
-  if (!src) {
-    return NextResponse.json({ error: 'Missing src parameter.' }, { status: 400 });
+  if (!src || src.length > 4096) {
+    return NextResponse.json({ error: 'Missing or invalid src parameter.' }, { status: 400 });
   }
 
   let url: URL;
@@ -23,7 +23,7 @@ export async function GET(req: NextRequest) {
     return NextResponse.json({ error: 'Invalid src parameter.' }, { status: 400 });
   }
 
-  if (!ALLOWED_HOSTS.has(url.hostname)) {
+  if (url.protocol !== 'https:' || url.username || url.password || url.port || !ALLOWED_HOSTS.has(url.hostname)) {
     return NextResponse.json({ error: 'Host not allowed.' }, { status: 400 });
   }
 
@@ -32,6 +32,7 @@ export async function GET(req: NextRequest) {
       headers: { 'User-Agent': 'Mozilla/5.0 (compatible; OiKSite/1.0)' },
       signal: AbortSignal.timeout(15000),
       cache: 'force-cache',
+      redirect: 'error',
     });
 
     if (!upstream.ok || !upstream.body) {
@@ -46,6 +47,7 @@ export async function GET(req: NextRequest) {
       headers: {
         'Content-Type': upstream.headers.get('content-type') ?? 'image/jpeg',
         'Cache-Control': 'public, max-age=86400, stale-while-revalidate=604800',
+        'Vercel-CDN-Cache-Control': 'public, s-maxage=604800, stale-while-revalidate=86400',
       },
     });
   } catch (err) {

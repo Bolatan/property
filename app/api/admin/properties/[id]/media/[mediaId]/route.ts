@@ -1,3 +1,4 @@
+import { invalidatePropertyCache } from '@/lib/public-cache';
 import { listingChanged, syncPropertyListing } from '@/lib/crm-property-sync';
 import { ObjectId } from 'mongodb';
 import { NextRequest, NextResponse } from 'next/server';
@@ -15,6 +16,7 @@ export async function PATCH(request: NextRequest, { params }: { params: { id: st
     if (!media || media.type !== 'image') return NextResponse.json({ error: 'Choose an uploaded image for the cover.' }, { status: 404 });
     const update = await properties.updateOne({_id:property._id}, { $set: { image: media.url, crmListingPending:true }, $inc:listingChanged });
     if (!update.matchedCount) return NextResponse.json({ error: 'Property not found.' }, { status: 404 });
+    invalidatePropertyCache();
     await syncPropertyListing(property._id);
     await writePropertyMediaAudit(result.auth.user.id, 'property.media.cover_set', property.listingId || params.id, media.id, { fileName: media.name });
     return NextResponse.json({ ok: true, coverUrl: media.url });
@@ -50,6 +52,7 @@ export async function DELETE(request: NextRequest, { params }: { params: { id: s
     } catch (deleteError) {
       console.error('Property media file cleanup failed', deleteError);
     }
+    invalidatePropertyCache();
     await syncPropertyListing(property._id);
     await writePropertyMediaAudit(result.auth.user.id, 'property.media.deleted', property.listingId || params.id, media.id, { fileName: media.name, type: media.type });
     return NextResponse.json({ ok: true, coverUrl: isCover ? replacement : property.image });

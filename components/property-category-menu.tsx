@@ -33,7 +33,7 @@ export default function PropertyCategoryMenu({ id, desktop = false, locations, f
             onPointerLeave={event => { if (desktop && event.pointerType === 'mouse' && !event.currentTarget.contains(document.activeElement)) setHovered(null); }}
             onBlur={event => { if (!event.currentTarget.contains(event.relatedTarget)) { setHovered(null); setPinned(value => value === category ? null : value); } }}>
             <div className="flex items-center">
-              <Link href={propertyCategoryHref(category)} onClick={onNavigate} className={desktop ? 'flex-1 px-4 py-2.5 text-sm font-medium hover:bg-muted hover:text-accent' : 'flex-1 py-3 pl-3 text-base font-medium text-muted-foreground hover:text-accent'}>{label}</Link>
+              <Link prefetch={false} href={propertyCategoryHref(category)} onClick={onNavigate} className={desktop ? 'flex-1 px-4 py-2.5 text-sm font-medium hover:bg-muted hover:text-accent' : 'flex-1 py-3 pl-3 text-base font-medium text-muted-foreground hover:text-accent'}>{label}</Link>
               <button type="button" aria-label={label + ' locations'} aria-controls={panelId} aria-expanded={expanded}
                 onClick={() => { if (pinned === category) { setPinned(null); setHovered(null); } else { setPinned(category); setHovered(null); } }}
                 className="shrink-0 rounded p-3 hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">
@@ -42,11 +42,11 @@ export default function PropertyCategoryMenu({ id, desktop = false, locations, f
             </div>
             <div id={panelId} hidden={!expanded} className={desktop ? 'absolute left-full top-0 z-10 w-72 pl-2' : 'ml-3 border-l border-border pl-3'}>
               <div className={desktop ? 'max-h-[60vh] overflow-y-auto rounded-xl border border-border bg-card py-1 shadow-lg' : 'pb-2'}>
-                <Link href={propertyCategoryHref(category)} onClick={onNavigate} className="block px-4 py-2 text-sm font-medium hover:bg-muted hover:text-accent">All {label.toLowerCase()} listings</Link>
+                <Link prefetch={false} href={propertyCategoryHref(category)} onClick={onNavigate} className="block px-4 py-2 text-sm font-medium hover:bg-muted hover:text-accent">All {label.toLowerCase()} listings</Link>
                 {!locations && <p role="status" className="px-4 py-2 text-sm text-muted-foreground">{failed ? 'Locations unavailable. Browse all listings.' : 'Loading locations…'}</p>}
                 {locations && !options.length && <p className="px-4 py-2 text-sm text-muted-foreground">No locations with available listings.</p>}
                 {options.map(option => (
-                  <Link key={option.value} href={filteredPropertyHref(category, option.value)} onClick={onNavigate} className="block break-words px-4 py-2.5 text-sm hover:bg-muted hover:text-accent">
+                  <Link prefetch={false} key={option.value} href={filteredPropertyHref(category, option.value)} onClick={onNavigate} className="block break-words px-4 py-2.5 text-sm hover:bg-muted hover:text-accent">
                     {option.label}{option.kind === 'state' ? ' — all areas' : ''}
                   </Link>
                 ))}

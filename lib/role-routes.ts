@@ -1,3 +1,4 @@
+import { invalidatePropertyCache } from './public-cache';
 import { listingCreated, listingChanged, syncPropertyListing } from './crm-property-sync';
 import { Router, type Request, type Response, type NextFunction } from 'express';
 import { createHash, createHmac, randomBytes, randomUUID, scryptSync, timingSafeEqual } from 'crypto';
@@ -283,6 +284,7 @@ router.post('/api/listings', requireRoles('owner', 'agent', 'developer'), async 
     if (body.lga != null && body.lga !== '' && !lga) { res.status(400).json({ error: 'Choose an LGA belonging to the selected state.' }); return; }
     const listing: PropertyDoc = { listingId: randomUUID(), ownerId: session.id, title: body.title.trim().slice(0, 160), location: body.location.trim().slice(0, 160), state: body.state.trim().slice(0, 80), ...(lga ? { lga } : {}), type: propertyType, status: body.status, price: body.price, priceLabel: typeof body.priceLabel === 'string' ? body.priceLabel.slice(0, 40) : undefined, bedrooms: Number.isInteger(body.bedrooms) && body.bedrooms >= 0 ? body.bedrooms : 0, bathrooms: Number.isInteger(body.bathrooms) && body.bathrooms >= 0 ? body.bathrooms : 0, ...(typeof body.areaSqm === 'number' ? { areaSqm: body.areaSqm } : {}), image: body.image.trim().slice(0, 1000), description: body.description.trim().slice(0, 4000), featured: false, verified: false, verificationStatus: 'pending' };
     const inserted = await (await Properties()).insertOne({...listing,...listingCreated});
+    invalidatePropertyCache();
     await syncPropertyListing(inserted.insertedId);
     res.status(201).json({ ok: true, listingId: listing.listingId, verificationStatus: 'pending' });
   } catch (error) { console.error('Listing submission failed', error); res.status(500).json({ error: 'Unable to submit listing.' }); }
@@ -296,6 +298,7 @@ router.patch('/api/admin/listings/:listingId/verification', requireRoles('admin'
     const row = await properties.findOne({listingId:req.params.listingId});
     const result = row && await properties.updateOne({_id:row._id}, { $set: { verificationStatus: status, verified: status === 'verified', verifiedAt: new Date().toISOString(), crmListingPending:true }, $inc:listingChanged });
     if (!row || !result || !result.matchedCount) { res.status(404).json({ error: 'Listing not found.' }); return; }
+    invalidatePropertyCache();
     await syncPropertyListing(row._id);
     res.json({ ok: true, status });
   } catch (error) { console.error('Listing verification failed', error); res.status(500).json({ error: 'Unable to update verification.' }); }

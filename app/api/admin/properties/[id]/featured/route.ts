@@ -1,3 +1,4 @@
+import { invalidatePropertyCache } from '@/lib/public-cache';
 import { NextRequest, NextResponse } from 'next/server';
 import { requirePropertyAdmin, resolveProperty } from '@/lib/admin-property-media';
 import { parseFeaturedUpdate } from '@/lib/admin-properties';
@@ -29,6 +30,7 @@ export async function PATCH(request: NextRequest, { params }: { params: { id: st
       return NextResponse.json({ ok: true, featured: desired.featured, crmSynced: !crmListingNeedsSync(current) });
     }
 
+    invalidatePropertyCache();
     try {
       await (await AuditEvents()).insertOne({
         actorId: access.auth.user.id, action: 'property.updated', targetType: 'property',

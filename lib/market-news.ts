@@ -218,7 +218,7 @@ export async function enrichMarketArticles(articles: MarketArticle[], sources: r
   }));
 }
 
-// Single-flight cache per server instance; the API and browser do not add another cache.
+// Single-flight cache per server instance; the public API additionally shares successful results.
 // Never mark old cached articles as newly published or invent fallback news.
 export function createMarketNewsLoader(
   sources: readonly FeedSource[] = MARKET_FEEDS,

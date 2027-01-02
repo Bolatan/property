@@ -2,22 +2,55 @@
 import {useEffect,useRef,useState} from 'react';
 import {MessageCircle,Send,X,RotateCcw} from 'lucide-react';
 import {CHAT_WHATSAPP_URL} from '@/lib/botpress-edge';
+import {chatPollDelay, CHAT_ACTIVE_POLL_MS} from '@/lib/chat-poll-policy';
 type Message={id:string;sender:'visitor'|'ai'|'agent';text:string;sentAt:string;status:string};
-async function chat(body?:object){
+async function chat(body?:object,signal?:AbortSignal){
  const controller=new AbortController();const timer=setTimeout(()=>controller.abort(),35000);
+ const cancel=()=>controller.abort();
+ signal?.addEventListener('abort',cancel,{once:true});
+ if(signal?.aborted)cancel();
  try{
   const r=await fetch('/api/customer-chat',{cache:'no-store',signal:controller.signal,...(body?{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)}:{})});
   const d=await r.json();if(!r.ok)throw new Error(d.error||'Chat unavailable');return d;
- }catch(e){console.warn('[customer-chat] request failed',{operation:body?'write':'poll',reason:controller.signal.aborted?'timeout':'request_failed'});if(controller.signal.aborted)throw new Error('Chat request timed out');throw e;}finally{clearTimeout(timer);}
+ }catch(e){if(signal?.aborted)throw e;console.warn('[customer-chat] request failed',{operation:body?'write':'poll',reason:controller.signal.aborted?'timeout':'request_failed'});if(controller.signal.aborted)throw new Error('Chat request timed out');throw e;}finally{clearTimeout(timer);signal?.removeEventListener('abort',cancel);}
 }
 export function TechtrendsWebchat(){
  const [open,setOpen]=useState(false),[messages,setMessages]=useState<Message[]>([]),[status,setStatus]=useState('ai'),[text,setText]=useState(''),[error,setError]=useState(''),[warning,setWarning]=useState(''),[busy,setBusy]=useState(false);
- const pending=useRef(false),end=useRef<HTMLDivElement>(null),launcher=useRef<HTMLButtonElement>(null),input=useRef<HTMLTextAreaElement>(null);
- const apply=(d:any)=>{setMessages(d.messages||[]);setStatus(d.status||'ai');setWarning(d.warning||'');};
- useEffect(()=>{if(!open)return;let active=true;const refresh=async()=>{if(pending.current||document.visibilityState!=='visible')return;pending.current=true;try{const d=await chat();if(active){apply(d);setError('');}}catch(e){if(active)setError((e as Error).message);}finally{pending.current=false;}};void refresh();const t=setInterval(refresh,3000);input.current?.focus();return()=>{active=false;clearInterval(t);};},[open]);
+ const writePending=useRef(false),pollController=useRef<AbortController|null>(null),end=useRef<HTMLDivElement>(null),launcher=useRef<HTMLButtonElement>(null),input=useRef<HTMLTextAreaElement>(null);
+ const activityAt=useRef(0), lastSnapshot=useRef(''), statusRef=useRef('ai');
+ const wakePolling=useRef<()=>void>(()=>{});
+ const apply=(d:any)=>{
+  const next:Message[]=d.messages||[];
+  const snapshot=JSON.stringify([d.status,next.map(m=>[m.id,m.status,m.sentAt,m.text])]);
+  if(snapshot!==lastSnapshot.current){activityAt.current=Date.now();lastSnapshot.current=snapshot;}
+  statusRef.current=d.status||'ai';setMessages(next);setStatus(statusRef.current);setWarning(d.warning||'');
+ };
+ useEffect(()=>{
+  if(!open)return;
+  let active=true, failed=false, timer:ReturnType<typeof setTimeout>|undefined;
+  activityAt.current=Date.now();
+  const clear=()=>{if(timer!==undefined)clearTimeout(timer);timer=undefined;};
+  const schedule=(delay=chatPollDelay(activityAt.current,Date.now(),failed))=>{
+   clear();
+   if(active&&document.visibilityState==='visible'&&statusRef.current!=='closed')timer=setTimeout(()=>void refresh(),delay);
+  };
+  async function refresh(){
+   clear();
+   if(!active||document.visibilityState!=='visible'||statusRef.current==='closed')return;
+   if(writePending.current||pollController.current){schedule(CHAT_ACTIVE_POLL_MS);return;}
+   const controller=new AbortController();pollController.current=controller;
+   try{const d=await chat(undefined,controller.signal);if(active&&!controller.signal.aborted){apply(d);setError('');failed=false;}}
+   catch(e){if(active&&!controller.signal.aborted){setError((e as Error).message);failed=true;}}
+   finally{if(pollController.current===controller){pollController.current=null;if(!writePending.current)schedule();}}
+  }
+  const onVisibility=()=>{if(document.visibilityState==='visible'){activityAt.current=Date.now();void refresh();}else {clear();pollController.current?.abort();}};
+  wakePolling.current=()=>{activityAt.current=Date.now();failed=false;schedule(CHAT_ACTIVE_POLL_MS);};
+  void refresh();input.current?.focus();document.addEventListener('visibilitychange',onVisibility);
+  return()=>{active=false;clear();pollController.current?.abort();pollController.current=null;wakePolling.current=()=>{};document.removeEventListener('visibilitychange',onVisibility);};
+ },[open]);
  useEffect(()=>{end.current?.scrollIntoView({block:'nearest'});},[messages.length,open]);
- async function send(e:React.FormEvent){e.preventDefault();if(!text.trim()||busy)return;if(pending.current){setError('Chat is updating. Please try again in a moment.');return;}setBusy(true);pending.current=true;setError('');const message=text.trim();setText('');try{apply(await chat({text:message,id:crypto.randomUUID()}));}catch(e){setError((e as Error).message+' — check the conversation before resending.');setText(message);}finally{pending.current=false;setBusy(false);}}
- async function reset(){if(!window.confirm('Start a new conversation? Previous messages remain in the support history.'))return;if(pending.current)return;pending.current=true;setBusy(true);try{apply(await chat({action:'reset'}));setError('');setText('');}catch(e){setError((e as Error).message);}finally{pending.current=false;setBusy(false);}}
+ async function send(e:React.FormEvent){e.preventDefault();if(!text.trim()||busy||writePending.current)return;pollController.current?.abort();writePending.current=true;setBusy(true);setError('');const message=text.trim();setText('');try{apply(await chat({text:message,id:crypto.randomUUID()}));}catch(e){setError((e as Error).message+' — check the conversation before resending.');setText(message);}finally{writePending.current=false;setBusy(false);wakePolling.current();}}
+ async function reset(){if(!window.confirm('Start a new conversation? Previous messages remain in the support history.'))return;if(writePending.current)return;pollController.current?.abort();writePending.current=true;setBusy(true);try{apply(await chat({action:'reset'}));setError('');setText('');}catch(e){setError((e as Error).message);}finally{writePending.current=false;setBusy(false);wakePolling.current();}}
  const close=()=>{setOpen(false);launcher.current?.focus();};
  return <div className="fixed bottom-5 right-5 z-[70]">
  {open&&<section aria-label="Property support chat" className="fixed bottom-24 right-3 flex h-[min(610px,calc(100dvh-120px))] w-[min(390px,calc(100vw-24px))] flex-col overflow-hidden rounded-2xl border bg-white text-foreground shadow-2xl sm:right-5" onKeyDown={e=>{if(e.key==='Escape')close();}}>

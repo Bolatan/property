@@ -1,3 +1,4 @@
+import { ObjectId } from 'mongodb';
 import { isPublicListing } from '@/lib/property-discovery';
 import { NextRequest, NextResponse } from 'next/server';
 import { Properties, Users } from '@/lib/models';
@@ -10,7 +11,8 @@ export async function GET(request: NextRequest) {
   if (!auth) return NextResponse.json({ error: 'Please sign in to view saved properties.' }, { status: 401 });
   try {
     const ids = auth.user.savedPropertyIds || [];
-    const all = await (await Properties()).find({}).toArray();
+    const objectIds = ids.filter(id => ObjectId.isValid(id)).map(id => new ObjectId(id));
+    const all = ids.length ? await (await Properties()).find({ $or: [{ listingId: { $in: ids } }, { _id: { $in: objectIds } }] }).toArray() : [];
     const properties = all.filter((property) => ids.includes(property.listingId || String(property._id)) && isPublicListing(property));
     return NextResponse.json({ properties, savedPropertyIds: ids });
   } catch (error) {
@@ -25,8 +27,8 @@ export async function POST(request: NextRequest) {
   try {
     const { propertyId } = await request.json();
     if (typeof propertyId !== 'string' || !propertyId.trim()) return NextResponse.json({ error: 'Property ID is required.' }, { status: 400 });
-    const properties = await (await Properties()).find({}).toArray();
-    const property = properties.find((row) => row.listingId === propertyId || String(row._id) === propertyId);
+    const properties = await Properties();
+    const property = await properties.findOne({ listingId: propertyId }) || (ObjectId.isValid(propertyId) ? await properties.findOne({ _id: new ObjectId(propertyId) }) : null);
     if (!property) return NextResponse.json({ error: 'Property not found.' }, { status: 404 });
     const canonicalId = property.listingId || String(property._id);
     const saved = new Set(auth.user.savedPropertyIds || []);

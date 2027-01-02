@@ -1,8 +1,9 @@
+import { invalidatePropertyCache } from '@/lib/public-cache';
 import { newListingVerification, canChangeAvailability } from '@/lib/business-permissions';
 import { ObjectId } from 'mongodb';
 import { randomUUID } from 'node:crypto';
 import { getMongoDb } from '@/lib/mongo';
-import { listingCreated, listingChanged } from '@/lib/crm-property-sync';
+import { listingCreated, listingChanged, syncPropertyListing } from '@/lib/crm-property-sync';
 import { actionForRow, csvUpdateFields, planCsvRows, DEFAULT_CSV_IMPORT_MODE, type CsvRow, type ImportMode } from '@/lib/property-csv-duplicates';
 import { NextRequest, NextResponse } from 'next/server';
 import { AuditEvents, Properties } from '@/lib/models';
@@ -144,6 +145,7 @@ export async function POST(request: NextRequest) {
     const auditEvents = await AuditEvents();
     const summary = { total: rows.length, added: 0, skipped: 0, updated: 0, failed: 0, imported: 0 };
     const results = [];
+    const changedIds: ObjectId[] = [];
     for (const plan of plans) {
       const row = plan.row;
       const property = row.property!;
@@ -170,10 +172,12 @@ export async function POST(request: NextRequest) {
           const filter = { _id: id, listingStatus: previous.listingStatus, verificationStatus: previous.verificationStatus, ...(previous.listingStatus === 'draft' && fields.listingStatus && fields.listingStatus !== 'draft' ? { image: previous.image } : {}), title: previous.title, location: previous.location, state: previous.state, type: previous.type, status: previous.status };
           const update = await properties.updateOne(filter, { $set: { ...fields, crmListingPending: true }, $inc: listingChanged });
           if (!update.matchedCount) throw new Error('Listing changed or no longer exists.');
+          changedIds.push(id);
           targetId = previous.listingId || String(id);
           summary.updated++;
         } else {
-          await properties.insertOne({ ...csvNewProperty(property, row.supplied), ...newListingVerification(access.auth!.user.role), ...listingCreated });
+          const inserted = await properties.insertOne({ ...csvNewProperty(property, row.supplied), ...newListingVerification(access.auth!.user.role), ...listingCreated });
+          changedIds.push(inserted.insertedId);
           targetId = property.listingId!;
           summary.added++;
         }
@@ -190,6 +194,18 @@ export async function POST(request: NextRequest) {
         console.error('Admin property CSV row save failed', { lineNumber: row.lineNumber, error });
         summary.failed++;
         results.push({ ...base, imported: false, outcome: 'failed', errors: ['Could not save this property. Preview again if the listing changed.'] });
+      }
+    }
+    if (summary.imported) {
+      invalidatePropertyCache();
+      // Send new revisions immediately when the CRM is configured. Bound
+      // concurrency and time; unattempted or failed rows retain their durable
+      // pending flag for the existing manual/daily retry, never lose data.
+      const deadline = Date.now() + 10_000;
+      if ((process.env.CRM_PROPERTY_WEBHOOK_SECRET?.trim().length || 0) >= 32) {
+        for (let offset = 0; offset < changedIds.length && Date.now() < deadline; offset += 8) {
+          await Promise.all(changedIds.slice(offset, offset + 8).map(syncPropertyListing));
+        }
       }
     }
     return NextResponse.json({ results, summary });

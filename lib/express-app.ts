@@ -1,3 +1,5 @@
+import { publicListingFilter } from './property-public-query';
+import { invalidatePropertyCache } from './public-cache';
 import { isPublicListing } from './property-discovery';
 import { isRequestedOptionAvailable } from './property-variants';
 import express, { type Request, type Response } from 'express';
@@ -40,8 +42,11 @@ let seedPromise: Promise<void> | undefined;
 export async function ensureSeededProperties() {
   if (!seedPromise) seedPromise = (async () => {
     const properties = await Properties();
-    if ((await properties.countDocuments()) === 0) await properties.insertMany(seedProperties);
-  })();
+    if (!(await properties.findOne({}, { projection: { _id: 1 } }))) {
+      await properties.insertMany(seedProperties);
+      invalidatePropertyCache();
+    }
+  })().catch(error => { seedPromise = undefined; throw error; });
   await seedPromise;
 }
 
@@ -49,7 +54,7 @@ app.get('/api/health', (_req: Request, res: Response) => res.json({ ok: true, se
 app.get('/api/properties', async (_req: Request, res: Response) => {
   try {
     await ensureSeededProperties();
-    const docs = await (await Properties()).find().sort({ featured: -1 }).toArray();
+    const docs = await (await Properties()).find(publicListingFilter).sort({ featured: -1, _id: 1 }).toArray();
     res.json({ properties: docs.filter(isPublicListing).map((doc) => ({ ...doc, _id: doc._id.toHexString() })) });
   } catch (err) { console.error('GET /api/properties failed', err); res.status(500).json({ error: 'Unable to load properties right now.' }); }
 });

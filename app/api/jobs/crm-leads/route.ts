@@ -1,3 +1,4 @@
+import { ensurePerformanceIndexes } from '@/lib/performance-indexes';
 import { retryPendingCrmListings } from '@/lib/crm-property-sync';
 import { timingSafeEqual } from 'node:crypto';
 import { NextRequest, NextResponse } from 'next/server';
@@ -15,7 +16,11 @@ export async function GET(req: NextRequest) {
   const actual = Buffer.from(req.headers.get('authorization') || '');
   const target = Buffer.from('Bearer ' + expected);
   if(actual.length !== target.length || !timingSafeEqual(actual,target)) return NextResponse.json({error:'Unauthorized'}, {status:401});
-  return retry();
+  const response = await retry();
+  // No new cron or interval; build any missing non-unique indexes only after
+  // the existing scheduled synchronization attempt has finished.
+  if (response.ok) await ensurePerformanceIndexes().catch(() => console.warn('Performance index setup deferred'));
+  return response;
 }
 export async function POST(req: NextRequest) {
   const auth = await getAuthenticatedUser(req);
