@@ -51,7 +51,20 @@ test('news refresh shares server and CDN caches, respects checkedAt and retries'
   assert.match(news, /Refresh headlines/);
   assert.match(news, /Last successful check/);
   const api = read('app/api/news/route.ts');
-  assert.match(api, /unstable_cache/);
+  // The Mongo-backed snapshot and atomic lease replace the old Next Data Cache
+  // wrapper. Keep the contract on shared caching without reintroducing it.
+  assert.match(api, /await getSharedMarketNews\(\)/);
+  assert.doesNotMatch(api, /unstable_cache/);
+  assert.match(api, /newsResponsePolicy\(result\)/);
+  assert.match(api, /'Retry-After'/);
+  const store = read('lib/market-news-store.ts');
+  assert.match(store, /db\.collection<NewsCacheState>\('public_news_cache'\)/);
+  assert.match(store, /nextAttemptAt: \{ \$lte: now \}, leaseUntil: \{ \$lte: now \}/);
+  assert.match(store, /leaseToken: token/);
+  assert.match(store, /\.modifiedCount === 1/);
+  assert.match(store, /\$unset: \{ leaseToken: '' \}/);
+  assert.match(read('lib/market-news.ts'), /request: typeof fetch = publisherFetch/);
+  assert.match(read('lib/publisher-fetch.ts'), /from 'node:https'/);
   assert.match(api, /'Vercel-CDN-Cache-Control': ttl/);
   assert.match(api, /s-maxage=/);
   assert.match(api, /: 'no-store'/);
