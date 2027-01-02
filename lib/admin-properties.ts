@@ -22,6 +22,15 @@ function safeMediaPath(value: unknown): value is string {
   }
 }
 
+/** Narrow, idempotent featured update: reject all other listing attributes. */
+export function parseFeaturedUpdate(value: unknown): { featured: boolean } | null {
+  if (!value || typeof value !== 'object' || Array.isArray(value)) return null;
+  const fields = value as Record<string, unknown>;
+  return Object.keys(fields).length === 1 && Object.hasOwn(fields, 'featured') && typeof fields.featured === 'boolean'
+    ? { featured: fields.featured }
+    : null;
+}
+
 export function validateAdminProperty(value: unknown, options: { allowMissingImage?: boolean } = {}): { property?: PropertyDoc; error?: string } {
   if (!isPlainObject(value)) return { error: 'Property details are required.' };
   const requiredText = ['title', 'location', 'state', 'description'];
