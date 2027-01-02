@@ -96,13 +96,13 @@ export default async function Home() {
       <section id="about" className="border-t border-border bg-brand-surface py-24 text-brand-foreground">
         <div className="mx-auto grid max-w-7xl items-center gap-14 px-4 sm:px-6 lg:grid-cols-2 lg:px-8">
           <div className="animate-fade-up">
-            <p className="text-sm font-semibold uppercase tracking-widest text-accent">About OiK Investment</p>
-            <h2 className="mt-3 font-display text-4xl font-medium leading-tight sm:text-5xl">A fast-rising force in Nigerian real estate</h2>
+            <p className="text-sm font-semibold uppercase tracking-widest text-accent">Who We Are</p>
+            <h2 className="mt-3 font-display text-4xl font-medium leading-tight sm:text-5xl">Building Wealth Through Smart Real Estate Investments</h2>
             <p className="mt-6 leading-relaxed text-muted-foreground">
-              Founded with a vision to redefine real estate investment in Nigeria, OiK Investment Limited is a real estate development and investment company based in Lagos. We specialise in land acquisition, estate development, house sales, investment advisory and real estate education through our training platform — <span className="font-semibold text-accent">OiK Academy</span>.
+              At OiK Investment Limited, we support individuals and businesses in their journey to land ownership, home ownership and wealth creation. Guided by integrity, transparency and innovation, we work to make property investment accessible and secure across Nigeria and beyond.
             </p>
             <p className="mt-4 leading-relaxed text-muted-foreground">
-              From residential estates to commercial hubs, our projects are strategically located in growth areas — giving our clients peace of mind and high return on investment, backed by transparency, integrity and innovation.
+              Based in Lagos, we provide land acquisition, estate development, house sales, investment advisory and real estate education through <span className="font-semibold text-accent">OiK Academy</span>. Our residential estates and commercial developments are focused on areas with long-term growth potential, helping clients make informed investment decisions with confidence.
             </p>
             <div className="mt-8 flex items-center gap-3 text-sm text-muted-foreground">
               <GraduationCap className="h-5 w-5 text-accent" /> Real estate education through OiK Academy
