@@ -39,6 +39,7 @@ export default function NewsInsights() {
     let controller: AbortController | null = null;
     let nextRefreshAt = 0;
     let disposed = false;
+    let inView = false;
     async function refresh() {
       if (controller || document.visibilityState === 'hidden') return;
       nextRefreshAt = Date.now() + NEWS_REFRESH_MS;
@@ -47,11 +48,11 @@ export default function NewsInsights() {
       controller = current;
       const timeout = window.setTimeout(() => current.abort(), 15_000);
       try {
-        const response = await fetch('/api/news', { cache: 'no-store', signal: current.signal });
+        const response = await fetch('/api/news', { signal: current.signal });
         if (!response.ok) throw new Error('News temporarily unavailable');
         const result = await response.json() as MarketNews;
         // Use the server's actual check time, not the browser request time.
-        // This avoids waiting another full five minutes for a near-expiry response.
+        // This avoids waiting another full refresh interval for a near-expiry response.
         nextRefreshAt = result.status === 'fresh' && result.checkedAt
           ? Math.max(Date.now() + NEWS_RETRY_MS, Date.parse(result.checkedAt) + NEWS_REFRESH_MS + 1000)
           : Date.now() + NEWS_RETRY_MS;
@@ -69,16 +70,22 @@ export default function NewsInsights() {
       }
     }
     const onVisible = () => {
-      if (document.visibilityState === 'visible' && Date.now() >= nextRefreshAt) void refresh();
+      if (inView && document.visibilityState === 'visible' && Date.now() >= nextRefreshAt) void refresh();
     };
     refreshRef.current = () => void refresh();
-    void refresh();
+    const section = document.getElementById('insights');
+    const observer = typeof IntersectionObserver !== 'undefined' && section
+      ? new IntersectionObserver(([entry]) => { inView = entry.isIntersecting; if (inView) onVisible(); }, { rootMargin: '320px' })
+      : null;
+    if (observer && section) observer.observe(section);
+    else { inView = true; onVisible(); }
     const interval = window.setInterval(onVisible, NEWS_RETRY_MS);
     document.addEventListener('visibilitychange', onVisible);
     window.addEventListener('focus', onVisible);
     return () => {
       disposed = true;
       controller?.abort();
+      observer?.disconnect();
       window.clearInterval(interval);
       document.removeEventListener('visibilitychange', onVisible);
       window.removeEventListener('focus', onVisible);

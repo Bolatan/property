@@ -33,5 +33,8 @@ test('filter is accessible and the landing page limit remains six available feat
   assert.match(ui,/featured: featuredFilter/);
   assert.match(ui,/<option value="not-featured">Not featured<\/option>/);
   const landing=readFileSync(new URL('../app/page.tsx',import.meta.url),'utf8');
-  assert.match(landing,/property\.featured && isPublicListing\(property\)\)\.slice\(0, 6\)/);
+  assert.match(landing,/getHomeListings\(\)/);
+  const publicReads=readFileSync(new URL('../lib/public-properties.ts',import.meta.url),'utf8');
+  assert.match(publicReads,/find\(\{ \.\.\.publicListingFilter, featured: true \}.*limit\(6\)/);
+  assert.match(publicReads,/featured.filter\(isPublicListing\)/);
 });

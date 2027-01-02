@@ -32,16 +32,17 @@ export default function SiteHeader() {
   const [mobilePropertiesOpen, setMobilePropertiesOpen] = useState(false);
   const [locations, setLocations] = useState<CategoryLocations | null>(null);
   const [locationsFailed, setLocationsFailed] = useState(false);
+  const locationsCheckedAt = useRef(0);
   const locationsMenuOpen = propertiesOpen || (open && mobilePropertiesOpen);
   useEffect(() => {
-    if (!locationsMenuOpen) return;
+    if (!locationsMenuOpen || Date.now() - locationsCheckedAt.current < 60_000) return;
     const controller = new AbortController();
     setLocationsFailed(false);
-    fetch('/api/properties/locations', { signal: controller.signal, cache: 'no-store' })
+    fetch('/api/properties/locations', { signal: controller.signal })
       .then(async response => {
         if (!response.ok) throw new Error('Unable to load locations');
         const result = await response.json();
-        if (!controller.signal.aborted) setLocations(result.locations);
+        if (!controller.signal.aborted) { locationsCheckedAt.current = Date.now(); setLocations(result.locations); }
       })
       .catch(() => { if (!controller.signal.aborted) setLocationsFailed(true); });
     return () => controller.abort();

@@ -12,7 +12,10 @@ export async function getMongoClient(): Promise<MongoClient> {
   }
 
   if (!globalForMongo.mongoClientPromise) {
-    globalForMongo.mongoClientPromise = new MongoClient(uri).connect();
+    globalForMongo.mongoClientPromise = new MongoClient(uri).connect().catch(error => {
+      globalForMongo.mongoClientPromise = undefined;
+      throw error;
+    });
   }
 
   return globalForMongo.mongoClientPromise;

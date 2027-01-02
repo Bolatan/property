@@ -1,3 +1,5 @@
+import { listingChanged, syncPropertyListing } from '@/lib/crm-property-sync';
+import { invalidatePropertyCache } from '@/lib/public-cache';
 import { isPublicListing } from '@/lib/property-discovery';
 import { randomUUID } from 'crypto';
 import { NextRequest, NextResponse } from 'next/server';
@@ -32,8 +34,13 @@ export async function PATCH(request: NextRequest) {
     if (action === 'listing-status') {
       const status = body.status;
       if (!['available', 'suspended', 'withdrawn', 'sold', 'rented', 'pending'].includes(status)) return NextResponse.json({ error: 'Unsupported listing status.' }, { status: 400 });
-      const update = await (await Properties()).updateOne({ listingId: targetId }, { $set: { listingStatus: status, moderatedAt: new Date().toISOString() } });
+      const collection = await Properties();
+      const property = await collection.findOne({ listingId: targetId }, { projection: { _id: 1 } });
+      if (!property) return NextResponse.json({ error: 'Listing not found.' }, { status: 404 });
+      const update = await collection.updateOne({ _id: property._id }, { $set: { listingStatus: status, moderatedAt: new Date().toISOString(), crmListingPending: true }, $inc: listingChanged });
       if (!update.matchedCount) return NextResponse.json({ error: 'Listing not found.' }, { status: 404 });
+      invalidatePropertyCache();
+      await syncPropertyListing(property._id);
       await audit(result.auth!.user.id, 'listing.status.changed', 'property', targetId, { status });
     } else if (action === 'user-role') {
       if (!isAdminUserRole(body.role)) return NextResponse.json({ error: 'Unsupported user role.' }, { status: 400 });

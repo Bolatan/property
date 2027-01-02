@@ -1,3 +1,4 @@
+import { invalidateBlogCache } from '@/lib/public-cache';
 import { canManageBusiness } from '@/lib/business-permissions';
 import { NextRequest, NextResponse } from 'next/server';
 import { AuditEvents } from '@/lib/models';
@@ -38,6 +39,7 @@ export async function POST(request: NextRequest) {
     const post = { ...validated.post, createdAt: now, updatedAt: now, publishedAt: validated.post.status === 'published' ? now : null };
     try { await posts.insertOne(post); }
     catch (error) { if (typeof error === 'object' && error !== null && 'code' in error && error.code === 11000) return NextResponse.json({ error: 'This slug is already in use.' }, { status: 409 }); throw error; }
+    invalidateBlogCache(post.slug);
     await (await AuditEvents()).insertOne({ actorId: result.auth!.user.id, action: 'blog.created', targetType: 'blog', targetId: post.slug, createdAt: now });
     return NextResponse.json({ ok: true, post }, { status: 201 });
   } catch (error) {

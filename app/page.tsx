@@ -1,4 +1,3 @@
-import { isPublicListing } from '@/lib/property-discovery';
 import Link from 'next/link';
 import {
   ArrowRight,
@@ -12,13 +11,13 @@ import SiteHeader from '@/components/site-header';
 import SiteFooter from '@/components/site-footer';
 import PropertyCard from '@/components/property-card';
 import ContactForm from '@/components/contact-form';
-import { Properties } from '@/lib/models';
+import { getHomeListings } from '@/lib/public-properties';
 import HomeSections from '@/components/home-sections';
 import HeroVideoSlider from '@/components/hero-video-slider';
 import { Button } from '@/components/ui/button';
-import type { Property } from '@/lib/property-types';
 
-export const dynamic = 'force-dynamic';
+// ISR on the public homepage; property mutations invalidate this route.
+export const revalidate = 900;
 
 const stats = [
   { icon: ShieldCheck, value: '100%', label: 'Verified titles & documentation' },
@@ -46,15 +45,10 @@ const steps = [
 ];
 
 export default async function Home() {
-  const docs = await (await Properties())
-    .find()
-    .sort({ featured: -1 })
-    .toArray();
-  const properties: Property[] = docs.map((doc) => ({
-    ...(doc as unknown as Omit<Property, '_id'>),
-    _id: doc._id.toHexString(),
-  }));
-  const featured = properties.filter((property) => property.featured && isPublicListing(property)).slice(0, 6);
+  // The CI build has no MongoDB credentials; production uses the configured DB.
+  const { featured, locations } = process.env.MONGODB_URI
+    ? await getHomeListings()
+    : { featured: [], locations: [] };
 
   return (
     <div className="oik-home min-h-screen">
@@ -96,7 +90,7 @@ export default async function Home() {
         </div>
       </section>
 
-      <HomeSections steps={steps} properties={properties} />
+      <HomeSections steps={steps} locations={locations} />
 
       {/* About + Contact */}
       <section id="about" className="border-t border-border bg-brand-surface py-24 text-brand-foreground">

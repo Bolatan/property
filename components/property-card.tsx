@@ -18,7 +18,7 @@ export default function PropertyCard({ property }: { property: Property }) {
   const showBeds = property.bedrooms > 0 && !fields.includes('bedrooms');
   const showBaths = property.bathrooms > 0 && !fields.includes('bathrooms');
   return (
-    <Link href={`/properties/${encodeURIComponent(property.listingId || property._id)}`} className="group block overflow-hidden rounded-sm border border-border bg-card transition-colors duration-300 hover:border-accent focus-visible:border-accent">
+    <Link prefetch={false} href={`/properties/${encodeURIComponent(property.listingId || property._id)}`} className="group block overflow-hidden rounded-sm border border-border bg-card transition-colors duration-300 hover:border-accent focus-visible:border-accent">
       <article>
         <div className="relative aspect-[4/3] overflow-hidden">
           {/* eslint-disable-next-line @next/next/no-img-element */}<img src={imgSrc(property.images?.[0] || property.image)} alt={property.title} className="h-full w-full object-cover motion-image" loading="lazy" />

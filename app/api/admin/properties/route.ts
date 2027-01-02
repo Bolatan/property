@@ -1,3 +1,4 @@
+import { invalidatePropertyCache } from '@/lib/public-cache';
 import { canManageBusiness, newListingVerification } from '@/lib/business-permissions';
 import { listingCreated, syncPropertyListing, crmListingNeedsSync } from '@/lib/crm-property-sync';
 import { randomUUID } from 'crypto';
@@ -45,6 +46,7 @@ export async function POST(request: NextRequest) {
     validation.property.listingId ??= randomUUID();
     const property = { ...validation.property, ...newListingVerification(result.auth!.user.role) };
     const inserted = await (await Properties()).insertOne({ ...property, ...listingCreated });
+    invalidatePropertyCache();
     await syncPropertyListing(inserted.insertedId);
     const listingId = validation.property.listingId;
     await writeAudit(result.auth!.user.id, 'property.created', listingId, { title: validation.property.title });

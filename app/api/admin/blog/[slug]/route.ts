@@ -1,3 +1,4 @@
+import { invalidateBlogCache } from '@/lib/public-cache';
 import { canAdminister } from '@/lib/business-permissions';
 import { canManageBusiness } from '@/lib/business-permissions';
 import { NextRequest, NextResponse } from 'next/server';
@@ -28,6 +29,7 @@ export async function PATCH(request: NextRequest, { params }: { params: { slug: 
     const now = new Date().toISOString();
     const update = { ...validation.post, updatedAt: now, publishedAt: validation.post.status === 'published' ? previous.publishedAt || now : null };
     await posts.updateOne({ slug: params.slug, status: { $ne: 'deleted' } }, { $set: update });
+    invalidateBlogCache(params.slug);
     await (await AuditEvents()).insertOne({ actorId: result.auth!.user.id, action: 'blog.updated', targetType: 'blog', targetId: params.slug, createdAt: now, details: { status: update.status } });
     return NextResponse.json({ ok: true });
   } catch (error) {
@@ -44,6 +46,7 @@ export async function DELETE(request: NextRequest, { params }: { params: { slug:
     await ensureSeededBlogPosts();
     const deleted = await (await BlogPosts()).updateOne({ slug: params.slug, status: { $ne: 'deleted' } }, { $set: { status: 'deleted', updatedAt: new Date().toISOString() } });
     if (!deleted.matchedCount) return NextResponse.json({ error: 'Blog post not found.' }, { status: 404 });
+    invalidateBlogCache(params.slug);
     await (await AuditEvents()).insertOne({ actorId: result.auth!.user.id, action: 'blog.deleted', targetType: 'blog', targetId: params.slug, createdAt: new Date().toISOString() });
     return NextResponse.json({ ok: true });
   } catch (error) {

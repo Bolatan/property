@@ -34,7 +34,9 @@ test('featured route is authorized, idempotent, audited and only alters featured
   assert.match(api, /await syncPropertyListing\(property\._id\)/);
   assert.doesNotMatch(api, /validateAdminProperty\(|\$set:.*listingStatus|\$set:.*verified/);
   const home = read('app/page.tsx');
-  assert.match(home, /property\.featured && isPublicListing\(property\)/);
+  assert.match(home, /getHomeListings\(\)/);
+  assert.match(read('lib/public-properties.ts'), /find\(\{ \.\.\.publicListingFilter, featured: true \}/);
+  assert.match(read('lib/public-properties.ts'), /featured.filter\(isPublicListing\)/);
 });
 
 test('the CRM snapshot preserves either featured state', () => {

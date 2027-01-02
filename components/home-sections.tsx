@@ -3,7 +3,8 @@
 import { useReveal } from '@/hooks/use-reveal';
 import { ArrowRight, FileSignature, Quote, Search, Sparkles } from 'lucide-react';
 import Link from 'next/link';
-import { formatNaira, type Property } from '@/lib/property-types';
+import { formatNaira } from '@/lib/property-types';
+import type { HomeLocation } from '@/lib/public-properties';
 import { imgSrc } from '@/lib/img-src';
 import NewsInsights from '@/components/news-insights';
 
@@ -21,16 +22,12 @@ const stepIcons = {
 
 export default function HomeSections({
   steps,
-  properties,
+  locations,
 }: {
   steps: Step[];
-  properties: Property[];
+  locations: HomeLocation[];
 }) {
   useReveal();
-
-  const locations = Array.from(
-    new Map(properties.map((p) => [p.state, p])).values(),
-  ).slice(0, 3);
 
   return (
     <>

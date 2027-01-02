@@ -1,3 +1,4 @@
+import { invalidatePropertyCache } from '@/lib/public-cache';
 import { canManageBusiness, canAdminister, canChangeAvailability } from '@/lib/business-permissions';
 import { listingChanged, syncPropertyListing, deleteSyncedProperty } from '@/lib/crm-property-sync';
 import { ObjectId } from 'mongodb';
@@ -52,6 +53,7 @@ export async function PATCH(request: NextRequest, { params }: { params: { id: st
       $inc: listingChanged,
     });
     if (!update.matchedCount) return NextResponse.json({ error: 'Property changed or was removed. Reload before editing.' }, { status: 409 });
+    invalidatePropertyCache();
     await syncPropertyListing(property._id);
     await writeAudit(result.auth!.user.id, 'property.updated', property.listingId || params.id, { title: validation.property.title });
     return NextResponse.json({ ok: true });
@@ -70,6 +72,7 @@ export async function DELETE(request: NextRequest, { params }: { params: { id: s
     if (!property || !filter) return NextResponse.json({ error: 'Property not found.' }, { status: 404 });
     const deleted = await deleteSyncedProperty(property._id);
     if (!deleted) return NextResponse.json({ error: 'Property not found.' }, { status: 404 });
+    invalidatePropertyCache();
     const targetId = property.listingId || params.id;
     try {
       await deletePropertyMediaAssets(targetId, deleted.media || []);
