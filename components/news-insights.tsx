@@ -79,7 +79,7 @@ export default function NewsInsights() {
       : null;
     if (observer && section) observer.observe(section);
     else { inView = true; onVisible(); }
-    const interval = window.setInterval(onVisible, NEWS_RETRY_MS);
+    const interval = window.setInterval(onVisible, 60_000);
     document.addEventListener('visibilitychange', onVisible);
     window.addEventListener('focus', onVisible);
     return () => {
@@ -136,7 +136,7 @@ export default function NewsInsights() {
               </article>
             ))}
           </div>
-          {news.status === 'cached' && <p role="status" className="mt-4 text-center text-sm text-muted-foreground">Showing the last available headlines while feeds reconnect.</p>}
+          {news.status === 'cached' && <p role="status" className="mt-4 text-center text-sm text-muted-foreground">Showing saved headlines from the last successful check while feeds reconnect.</p>}
           {news.articles.length < 3 && <p className="mt-4 text-center text-sm text-muted-foreground">Only {news.articles.length} recent matching {news.articles.length === 1 ? 'story is' : 'stories are'} currently available.</p>}
         </>
       ) : (
